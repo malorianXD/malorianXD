@@ -203,7 +203,7 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         PartDefinition key = body.addOrReplaceChild("windup_key", CubeListBuilder.create()
                         .texOffs(STEEL_U, STEEL_V).addBox(-1.5F, -2.0F, -5.0F, 3.0F, 4.0F, 9.0F)
                         .texOffs(COPPER_U, COPPER_V).addBox(-2.2F, -2.2F, 2.5F, 4.4F, 4.4F, 3.0F),
-                PartPose.offset(5.0F, -31.0F, 5.0F));
+                PartPose.offset(5.0F, -36.0F, 5.0F));
         key.addOrReplaceChild("stem", CubeListBuilder.create()
                         .texOffs(COPPER_U, COPPER_V).addBox(-1.2F, -22.0F, -1.2F, 2.4F, 22.0F, 2.4F)
                         .texOffs(IRON_U, IRON_V).addBox(-0.45F, -21.0F, -1.5F, 0.9F, 20.0F, 3.0F),
@@ -247,8 +247,8 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         for (int i = 0; i < teeth; i++) {
             double angle = i * Math.PI * 2.0D / teeth;
             gear.addOrReplaceChild("tooth_" + i, CubeListBuilder.create()
-                            .texOffs(COPPER_U, COPPER_V).addBox(-0.8F, -1.4F, -1.0F, 1.6F, 2.8F, 2.0F)
-                            .texOffs(STEEL_U, STEEL_V).addBox(-0.45F, -1.1F, -1.2F, 0.9F, 2.2F, 2.4F),
+                            .texOffs(COPPER_U, COPPER_V).addBox(-1.4F, -0.8F, -1.0F, 2.8F, 1.6F, 2.0F)
+                            .texOffs(STEEL_U, STEEL_V).addBox(-1.1F, -0.45F, -1.2F, 2.2F, 0.9F, 2.4F),
                     PartPose.offsetAndRotation((float) Math.cos(angle) * radius,
                             (float) Math.sin(angle) * radius, 0.0F, 0.0F, 0.0F, (float) angle));
         }
