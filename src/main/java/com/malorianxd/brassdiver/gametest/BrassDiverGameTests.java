@@ -1187,7 +1187,7 @@ public final class BrassDiverGameTests {
                             BrassDiverEntity.AttackType.DOOR_BASH,
                             BrassDiverEntity.AttackType.TUNNEL_GRAB
                     }) {
-                        invoke(diver, "performAttack", new Class<?>{
+                        invoke(diver, "performAttack", new Class<?>[]{
                                 BrassDiverEntity.AttackType.class, LivingEntity.class
                         }, attack, player);
                     }
@@ -1215,7 +1215,7 @@ public final class BrassDiverGameTests {
                         return;
                     }
                 }
-                invoke(corrupted, "performAttack", new Class<?>{
+                invoke(corrupted, "performAttack", new Class<?>[]{
                         BrassDiverEntity.AttackType.class, LivingEntity.class
                 }, BrassDiverEntity.AttackType.OVERPRESSURE_SLAM, player);
                 Method impact = CorruptedBrassDiverEntity.class.getDeclaredMethod("impactSlam");
@@ -1224,7 +1224,7 @@ public final class BrassDiverGameTests {
 
                 helper.setBlock(door, Blocks.OAK_DOOR);
                 ordinary.setTarget(player);
-                invoke(ordinary, "performAttack", new Class<?>{
+                invoke(ordinary, "performAttack", new Class<?>[]{
                         BrassDiverEntity.AttackType.class, LivingEntity.class
                 }, BrassDiverEntity.AttackType.DOOR_BASH, player);
                 if (!check(helper, corrupted.getSlamPhase() == CorruptedBrassDiverEntity.SlamPhase.NONE
