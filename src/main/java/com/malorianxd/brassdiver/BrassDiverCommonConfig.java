@@ -8,11 +8,11 @@ public final class BrassDiverCommonConfig {
     public static final int DEFAULT_MAX_SPAWN_INTERVAL_TICKS = 24000;
     public static final int DEFAULT_SERVER_SPAWN_COOLDOWN_TICKS = 18000;
     public static final double DEFAULT_ATTACK_DAMAGE = 17.0D;
-    public static final double DEFAULT_DAY_SPAWN_CHANCE = 0.15D;
-    public static final double DEFAULT_NIGHT_SPAWN_CHANCE = 0.55D;
-    public static final double DEFAULT_RAIN_SPAWN_CHANCE = 0.70D;
-    public static final double DEFAULT_NIGHT_RAIN_SPAWN_CHANCE = 0.85D;
-    public static final double DEFAULT_THUNDER_SPAWN_CHANCE = 0.95D;
+    public static final double DEFAULT_DAY_SPAWN_CHANCE = 0.05D;
+    public static final double DEFAULT_NIGHT_SPAWN_CHANCE = 0.45D;
+    public static final double DEFAULT_RAIN_SPAWN_CHANCE = 0.60D;
+    public static final double DEFAULT_NIGHT_RAIN_SPAWN_CHANCE = 0.75D;
+    public static final double DEFAULT_THUNDER_SPAWN_CHANCE = 0.85D;
     public static final double DEFAULT_CORRUPTED_VARIANT_CHANCE = 0.15D;
     public static final double DEFAULT_MAX_HEALTH = 300.0D;
     public static final double DEFAULT_HARPOON_DAMAGE = 7.0D;

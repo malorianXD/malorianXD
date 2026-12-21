@@ -197,6 +197,9 @@ public class CorruptedBrassDiverEntity extends BrassDiverEntity {
 
     @Override
     protected AttackType chooseAttack(double distance) {
+        if (this.isStalking() || this.isPostKillDespawning()) {
+            return AttackType.NONE;
+        }
         LivingEntity target = this.getTarget();
         if (target instanceof Player && this.canTunnelGrab((Player) target)) {
             return AttackType.TUNNEL_GRAB;
@@ -254,7 +257,7 @@ public class CorruptedBrassDiverEntity extends BrassDiverEntity {
             return;
         }
         if (attack == AttackType.OVERPRESSURE_SLAM) {
-            if (!this.level.isClientSide && target.isAlive()) {
+            if (!this.level.isClientSide && target != null && target.isAlive()) {
                 this.beginSlamDash(target);
             }
             return;
@@ -318,7 +321,8 @@ public class CorruptedBrassDiverEntity extends BrassDiverEntity {
     }
 
     private void shockChainTarget(@Nullable LivingEntity target) {
-        if (target == null || !target.isAlive() || this.level.isClientSide) {
+        if (target == null || !target.isAlive() || this.level.isClientSide
+                || this.isStalking() || this.isPostKillDespawning()) {
             return;
         }
         // The discharge is presentation and fire only.  In particular, do not
@@ -449,6 +453,7 @@ public class CorruptedBrassDiverEntity extends BrassDiverEntity {
     /** Breaks only obstacles intersecting the current dash box; motion is untouched. */
     private void breakDashObstacles() {
         if (this.getSlamPhase() != SlamPhase.DASH || this.level.isClientSide
+                || this.isStalking() || this.isPostKillDespawning()
                 || !ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
             return;
         }

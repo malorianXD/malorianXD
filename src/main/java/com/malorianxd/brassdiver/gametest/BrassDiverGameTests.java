@@ -41,6 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -177,6 +178,85 @@ public final class BrassDiverGameTests {
             return;
         } finally {
             diver.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    public static void chainMissIsStraightBoundedAndCleanedUp(GameTestHelper helper) {
+        clearHarpoonTestEntities(helper);
+        // A clear 30-block lane makes this a genuine miss rather than an early
+        // collision with the template or a leftover mob from another test.
+        for (int x = 2; x <= 34; x++) {
+            for (int z = 15; z <= 20; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                for (int y = 2; y <= 8; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        BrassDiverEntity diver = helper.spawnWithNoFreeWill(
+                ModEntities.BRASS_DIVER.get(), new BlockPos(2, 2, 17));
+        IronGolem target = target(helper, new BlockPos(12, 2, 17));
+        try {
+            diver.setYRot(-90.0F); // Look along +X, down the cleared lane.
+            diver.setYHeadRot(-90.0F);
+            diver.yBodyRot = -90.0F;
+            diver.setXRot(0.0F);
+            Vec3 rangeOrigin = diver.position();
+            invoke(diver, "performHarpoon", new Class<?>[]{LivingEntity.class}, target);
+            List<HarpoonEntity> hooks = helper.getLevel().getEntitiesOfClass(
+                    HarpoonEntity.class, diver.getBoundingBox().inflate(40.0D),
+                    hook -> hook.getOwner() == diver && !hook.isRemoved());
+            if (!check(helper, hooks.size() == 1, "Expected exactly one diver hook", diver)) {
+                return;
+            }
+            HarpoonEntity hook = hooks.get(0);
+            Method anchor = BrassDiverEntity.class.getDeclaredMethod("getChainAnchorPosition");
+            anchor.setAccessible(true);
+            Vec3 origin = (Vec3) anchor.invoke(diver);
+            Vec3 aim = target.position().add(0.0D, target.getEyeHeight() * 0.7D, 0.0D);
+            Vec3 direction = aim.subtract(origin).normalize();
+            Vec3 expectedVelocity = direction.scale(BrassDiverEntity.HARPOON_SPEED);
+            if (!check(helper, hook.position().distanceToSqr(origin) < 1.0E-6D
+                            && hook.getDeltaMovement().distanceToSqr(expectedVelocity) < 1.0E-5D,
+                    "The diver hook did not start on its exact zero-spread trajectory", hook)) {
+                return;
+            }
+
+            // Remove the aim target before the first projectile tick. The hook
+            // must now miss, remain on the same ray, stop at 30 blocks and clear
+            // the diver's tracked endpoint instead of flying for 90 ticks.
+            target.discard();
+            double maxDistance = 0.0D;
+            boolean straight = true;
+            boolean bounded = true;
+            for (int i = 0; i < HarpoonEntity.MAX_FLIGHT_TICKS + 2 && !hook.isRemoved(); i++) {
+                hook.tick();
+                Vec3 offset = hook.position().subtract(origin);
+                double distance = hook.position().distanceTo(rangeOrigin);
+                maxDistance = Math.max(maxDistance, distance);
+                straight &= offset.cross(direction).lengthSqr() < 1.0E-5D;
+                bounded &= distance <= HarpoonEntity.MAX_FLIGHT_DISTANCE + 1.0E-6D;
+            }
+            if (!check(helper, straight && bounded && maxDistance > 29.9D && hook.isRemoved()
+                            && diver.getChainEndpoint() == null,
+                    "Missed hook was not straight/bounded/cleaned up: distance=" + maxDistance
+                            + ", straight=" + straight + ", bounded=" + bounded
+                            + ", removed=" + hook.isRemoved() + ", endpoint=" + diver.getChainEndpoint(), hook)) {
+                return;
+            }
+        } catch (ReflectiveOperationException exception) {
+            helper.fail("Could not exercise a missed chain hook: " + exception, diver);
+            return;
+        } finally {
+            for (HarpoonEntity hook : helper.getLevel().getEntitiesOfClass(
+                    HarpoonEntity.class, diver.getBoundingBox().inflate(40.0D),
+                    hook -> hook.getOwner() == diver)) {
+                hook.discard();
+            }
+            diver.discard();
+            target.discard();
         }
         helper.succeed();
     }
@@ -787,11 +867,11 @@ public final class BrassDiverGameTests {
         float night = BrassDiverDirectorSpawner.spawnChance(true, false, false);
         float rain = BrassDiverDirectorSpawner.spawnChance(false, true, false);
         float storm = BrassDiverDirectorSpawner.spawnChance(false, true, true);
-        if (!check(helper, Math.abs(clearDay - 0.15F) < 1.0E-6F
-                        && Math.abs(night - 0.55F) < 1.0E-6F
-                        && Math.abs(rain - 0.70F) < 1.0E-6F
-                        && Math.abs(storm - 0.95F) < 1.0E-6F
-                        && Math.abs(BrassDiverDirectorSpawner.spawnChance(true, true, false) - 0.85F) < 1.0E-6F,
+        if (!check(helper, Math.abs(clearDay - 0.05F) < 1.0E-6F
+                        && Math.abs(night - 0.45F) < 1.0E-6F
+                        && Math.abs(rain - 0.60F) < 1.0E-6F
+                        && Math.abs(storm - 0.85F) < 1.0E-6F
+                        && Math.abs(BrassDiverDirectorSpawner.spawnChance(true, true, false) - 0.75F) < 1.0E-6F,
                 "Configured director weather chances changed", null)) {
             return;
         }
@@ -1023,6 +1103,160 @@ public final class BrassDiverGameTests {
         player.xRotO = 30.0F;
         player.setYHeadRot(headYaw);
         player.yHeadRotO = -headYaw;
+    }
+
+    @GameTest(template = TEMPLATE, batch = "zStalkBatch", timeoutTicks = 80)
+    public static void stalkBlocksGameplayAttacksForBothVariants(GameTestHelper helper) {
+        clearHarpoonTestEntities(helper);
+        for (int x = 2; x <= 23; x++) {
+            for (int z = 16; z <= 20; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                for (int y = 2; y <= 7; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        BrassDiverEntity ordinary = helper.spawn(ModEntities.BRASS_DIVER.get(), new BlockPos(2, 2, 17));
+        CorruptedBrassDiverEntity corrupted = helper.spawn(
+                ModEntities.BROKEN_SPEAR.get(), new BlockPos(2, 2, 19));
+        ServerPlayer player = spawnServerPlayer(helper, DIVER_POS);
+        BrassDiverEntity[] divers = {ordinary, corrupted};
+        try {
+            player.setPos(22.5D, 2.0D, 17.5D);
+            player.setHealth(player.getMaxHealth());
+            // Body/crosshair looks +X, away from both divers behind it. The
+            // stale head yaw deliberately points back at them.
+            setStalkFixtureRotations(player, -90.0F, 90.0F);
+            for (BrassDiverEntity diver : divers) {
+                setInt(diver, "globalCooldown", 0);
+                setInt(diver, "crushCooldown", 0);
+                setInt(diver, "harpoonCooldown", 0);
+                setInt(diver, "burstCooldown", 0);
+                diver.beginStalk(player);
+            }
+        } catch (ReflectiveOperationException exception) {
+            cleanupStalkAttackFixture(helper, player, divers);
+            helper.fail("Could not configure the stalk attack lockout: " + exception, ordinary);
+            return;
+        }
+
+        float healthBefore = player.getHealth();
+        AtomicBoolean attackObserved = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            for (BrassDiverEntity diver : divers) {
+                if (diver.getAttackType() != BrassDiverEntity.AttackType.NONE
+                        || diver.isChaining() || diver.getChainEndpoint() != null
+                        || !helper.getLevel().getEntitiesOfClass(HarpoonEntity.class,
+                                diver.getBoundingBox().inflate(40.0D),
+                                hook -> hook.getOwner() == diver && !hook.isRemoved()).isEmpty()) {
+                    attackObserved.set(true);
+                }
+            }
+            if (player.getHealth() < healthBefore || player.isOnFire()
+                    || player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)
+                    || player.hasEffect(MobEffects.WEAKNESS)
+                    || player.hasEffect(MobEffects.BLINDNESS)) {
+                attackObserved.set(true);
+            }
+        });
+        helper.runAtTickTime(20, () -> {
+            BlockPos door = new BlockPos(4, 2, 17);
+            try {
+                for (BrassDiverEntity diver : divers) {
+                    if (!check(helper, diver.isStalking() && !diver.canAttack(player)
+                                    && diver.getAttackType() == BrassDiverEntity.AttackType.NONE,
+                            "Observation ended or permitted an attack before its existing exit rules", diver)) {
+                        return;
+                    }
+                }
+                if (!check(helper, !attackObserved.get() && player.getHealth() == healthBefore,
+                        "A live combat goal damaged or attacked the player during observation", player)) {
+                    return;
+                }
+
+                // Direct invocation must not bypass the same lockout. Restore
+                // the observed target explicitly because target goals may have
+                // rejected it through canAttack while observation continues.
+                Vec3 playerPosition = player.position();
+                for (BrassDiverEntity diver : divers) {
+                    diver.setTarget(player);
+                    for (BrassDiverEntity.AttackType attack : new BrassDiverEntity.AttackType[]{
+                            BrassDiverEntity.AttackType.CRUSH,
+                            BrassDiverEntity.AttackType.HARPOON,
+                            BrassDiverEntity.AttackType.PRESSURE_BURST,
+                            BrassDiverEntity.AttackType.DOOR_BASH,
+                            BrassDiverEntity.AttackType.TUNNEL_GRAB
+                    }) {
+                        invoke(diver, "performAttack", new Class<?>{
+                                BrassDiverEntity.AttackType.class, LivingEntity.class
+                        }, attack, player);
+                    }
+                    invoke(diver, "performHarpoon", new Class<?>[]{LivingEntity.class}, player);
+                    diver.doHurtTarget(player);
+                    Method choose = BrassDiverEntity.class.getDeclaredMethod("chooseAttack", double.class);
+                    choose.setAccessible(true);
+                    if (!check(helper, choose.invoke(diver, 20.0D) == BrassDiverEntity.AttackType.NONE,
+                            "Attack selection was available during observation", diver)) {
+                        return;
+                    }
+                    Method hold = BrassDiverEntity.class.getDeclaredMethod(
+                            "holdTunnelGrabbedPlayer", Player.class);
+                    hold.setAccessible(true);
+                    hold.invoke(diver, player);
+                    Method throwGrab = BrassDiverEntity.class.getDeclaredMethod(
+                            "throwTunnelGrabbedPlayer", Player.class, Vec3.class);
+                    throwGrab.setAccessible(true);
+                    throwGrab.invoke(diver, player, new Vec3(1.0D, 0.0D, 0.0D));
+                    if (!check(helper, diver.getGrabbedTargetId() < 0
+                                    && helper.getLevel().getEntitiesOfClass(HarpoonEntity.class,
+                                            diver.getBoundingBox().inflate(40.0D),
+                                            hook -> hook.getOwner() == diver && !hook.isRemoved()).isEmpty(),
+                            "A direct attack created a hook or grab during observation", diver)) {
+                        return;
+                    }
+                }
+                invoke(corrupted, "performAttack", new Class<?>{
+                        BrassDiverEntity.AttackType.class, LivingEntity.class
+                }, BrassDiverEntity.AttackType.OVERPRESSURE_SLAM, player);
+                Method impact = CorruptedBrassDiverEntity.class.getDeclaredMethod("impactSlam");
+                impact.setAccessible(true);
+                impact.invoke(corrupted);
+
+                helper.setBlock(door, Blocks.OAK_DOOR);
+                ordinary.setTarget(player);
+                invoke(ordinary, "performAttack", new Class<?>{
+                        BrassDiverEntity.AttackType.class, LivingEntity.class
+                }, BrassDiverEntity.AttackType.DOOR_BASH, player);
+                if (!check(helper, corrupted.getSlamPhase() == CorruptedBrassDiverEntity.SlamPhase.NONE
+                                && helper.getBlockState(door).is(Blocks.OAK_DOOR)
+                                && player.getHealth() == healthBefore
+                                && player.position().distanceToSqr(playerPosition) < 1.0E-6D,
+                        "A direct slam/door/grab path bypassed observation lockout", player)) {
+                    return;
+                }
+                helper.succeed();
+            } catch (ReflectiveOperationException exception) {
+                helper.fail("Could not exercise stalk attack lockout: " + exception, ordinary);
+            } finally {
+                helper.setBlock(door, Blocks.AIR);
+                cleanupStalkAttackFixture(helper, player, divers);
+            }
+        });
+    }
+
+    private static void cleanupStalkAttackFixture(GameTestHelper helper, ServerPlayer player,
+                                                   BrassDiverEntity[] divers) {
+        for (BrassDiverEntity diver : divers) {
+            for (HarpoonEntity hook : helper.getLevel().getEntitiesOfClass(
+                    HarpoonEntity.class, diver.getBoundingBox().inflate(40.0D),
+                    hook -> hook.getOwner() == diver)) {
+                hook.discard();
+            }
+            diver.discard();
+        }
+        if (player != null && !player.isRemoved()) {
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+        }
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 60)
@@ -2229,7 +2463,7 @@ public final class BrassDiverGameTests {
         List<Entity> leftovers = new ArrayList<>();
         for (Entity entity : helper.getLevel().getAllEntities()) {
             if ((entity instanceof BrassDiverEntity || entity instanceof IronGolem
-                    || entity instanceof PlayerHarpoonEntity)
+                    || entity instanceof HarpoonEntity || entity instanceof PlayerHarpoonEntity)
                     && entity.distanceToSqr(center) < 32.0D * 32.0D) {
                 leftovers.add(entity);
             }
@@ -2421,32 +2655,50 @@ public final class BrassDiverGameTests {
                                           EntityType<? extends BrassDiverEntity> type) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(type, DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 21));
-        BlockPos door = new BlockPos(17, 2, 19);
-        BlockPos gate = new BlockPos(18, 2, 19);
-        BlockPos trapdoor = new BlockPos(17, 3, 19);
-        BlockPos glass = new BlockPos(17, 4, 19);
-        BlockPos pane = new BlockPos(18, 3, 19);
+        BlockPos path = new BlockPos(17, 2, 19);
+        BlockPos belowPath = new BlockPos(17, 1, 19);
         BlockPos stone = new BlockPos(16, 2, 19);
-        BlockPos[] breakables = {door, gate, trapdoor, glass, pane};
+        BlockState[] obstructions = {
+                Blocks.OAK_DOOR.defaultBlockState(),
+                Blocks.OAK_FENCE_GATE.defaultBlockState(),
+                Blocks.OAK_TRAPDOOR.defaultBlockState(),
+                Blocks.GLASS.defaultBlockState(),
+                Blocks.GLASS_PANE.defaultBlockState()
+        };
         try {
-            helper.setBlock(door, Blocks.OAK_DOOR);
-            helper.setBlock(gate, Blocks.OAK_FENCE_GATE);
-            helper.setBlock(trapdoor, Blocks.OAK_TRAPDOOR);
-            helper.setBlock(glass, Blocks.GLASS);
-            helper.setBlock(pane, Blocks.GLASS_PANE);
-            helper.setBlock(stone, Blocks.STONE);
             diver.setTarget(target);
+            for (BlockState obstruction : obstructions) {
+                helper.setBlock(path, obstruction);
+                // This block is inside the legacy broad scan, but below the
+                // diver's collision box and therefore not a route obstruction.
+                helper.setBlock(belowPath, Blocks.GLASS);
+                helper.setBlock(stone, Blocks.STONE);
+                invoke(diver, "performAttack", new Class<?>[]{
+                        BrassDiverEntity.AttackType.class, LivingEntity.class
+                }, BrassDiverEntity.AttackType.DOOR_BASH, target);
+                if (!check(helper, helper.getBlockState(path).isAir(),
+                        "Door bash left a genuine path obstruction at " + path + " for " + type, diver)
+                        || !check(helper, helper.getBlockState(belowPath).is(Blocks.GLASS),
+                                "Door bash destroyed non-obstructing glass below the path for " + type, diver)
+                        || !check(helper, helper.getBlockState(stone).is(Blocks.STONE),
+                                "Door bash destroyed an unlisted stone block for " + type, diver)) {
+                    return false;
+                }
+                helper.setBlock(path, Blocks.AIR);
+                helper.setBlock(belowPath, Blocks.AIR);
+            }
+
+            // An open door has no collision shape and must survive even when
+            // it occupies the same forward position as a closed obstruction.
+            helper.setBlock(path, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.OPEN, true));
+            helper.setBlock(belowPath, Blocks.GLASS);
             invoke(diver, "performAttack", new Class<?>[]{
                     BrassDiverEntity.AttackType.class, LivingEntity.class
             }, BrassDiverEntity.AttackType.DOOR_BASH, target);
-            for (BlockPos pos : breakables) {
-                if (!check(helper, helper.getBlockState(pos).isAir(),
-                        "Door bash left a breakable block at " + pos + " for " + type, diver)) {
-                    return false;
-                }
-            }
-            return check(helper, helper.getBlockState(stone).is(Blocks.STONE),
-                    "Door bash destroyed an unlisted stone block", diver);
+            return check(helper, helper.getBlockState(path).is(Blocks.OAK_DOOR)
+                            && helper.getBlockState(path).getValue(DoorBlock.OPEN)
+                            && helper.getBlockState(belowPath).is(Blocks.GLASS),
+                    "Door bash destroyed an open/passable door or nearby decoration for " + type, diver);
         } catch (ReflectiveOperationException exception) {
             helper.fail("Could not exercise door bashing for " + type + ": " + exception, diver);
             return false;

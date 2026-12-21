@@ -97,6 +97,8 @@ public class BrassDiverEntity extends Monster {
     private static final double NOISE_RADIUS = 20.0D;
     private static final int NOISE_COOLDOWN_TICKS = 40;
     private static final int NOISE_INVESTIGATION_TICKS = 100;
+    private static final double DOOR_BASH_PATH_REACH = 1.5D;
+    private static final double DOOR_BASH_PATH_INFLATE = 0.20D;
     public static final double PRESSURE_RESET_RANGE = 6.0D;
     public static final int PRESSURE_RESET_BLOCKED_TICKS = 100;
     public static final double PRESSURE_VENT_RADIUS = 5.5D;
@@ -245,10 +247,18 @@ public class BrassDiverEntity extends Monster {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        // Also lets TargetGoal stop cleanly instead of retaining a rejected
-        // diver in its internal targetMob field.
-        return !this.isPostKillDespawning() && target != null && !(target instanceof BrassDiverEntity)
-                && (!this.isStalking() || target == this.stalkPlayer) && super.canAttack(target);
+        // Observation is non-combat even for the player being watched. Also
+        // lets TargetGoal stop cleanly instead of retaining a rejected target.
+        return !this.isPostKillDespawning() && !this.isStalking()
+                && target != null && !(target instanceof BrassDiverEntity) && super.canAttack(target);
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        if (this.isStalking() || this.isPostKillDespawning()) {
+            return false;
+        }
+        return super.doHurtTarget(target);
     }
 
     @Override
@@ -734,7 +744,8 @@ public class BrassDiverEntity extends Monster {
     }
 
     public void trackChainProjectile(HarpoonEntity hook) {
-        if (!this.level.isClientSide && !this.isChaining()) {
+        if (!this.level.isClientSide && this.isAlive() && !this.isStalking()
+                && !this.isPostKillDespawning() && !this.isChaining()) {
             this.entityData.set(DATA_CHAIN_PROJECTILE_ID, hook.getId());
         }
     }
@@ -870,6 +881,13 @@ public class BrassDiverEntity extends Monster {
 
     protected void releaseChain(boolean playSnap) {
         LivingEntity target = this.getChainTarget();
+        int projectileId = this.entityData.get(DATA_CHAIN_PROJECTILE_ID);
+        Entity projectile = projectileId >= 0 ? this.level.getEntity(projectileId) : null;
+        if (projectile instanceof HarpoonEntity) {
+            // A released/observing/retreating diver must not leave a live hook
+            // flying toward the player after its chain state has been cleared.
+            projectile.discard();
+        }
         this.entityData.set(DATA_CHAIN_TARGET_ID, NO_CHAIN_ID);
         this.entityData.set(DATA_CHAIN_PROJECTILE_ID, NO_CHAIN_ID);
         this.chainTicks = 0;
@@ -1332,7 +1350,8 @@ public class BrassDiverEntity extends Monster {
     }
 
     private boolean isValidGrabbedPlayer(Player player) {
-        return player != null && player.isAlive() && !player.isRemoved() && !player.isSpectator()
+        return !this.isStalking() && !this.isPostKillDespawning()
+                && player != null && player.isAlive() && !player.isRemoved() && !player.isSpectator()
                 && player.level == this.level;
     }
 
@@ -1416,6 +1435,9 @@ public class BrassDiverEntity extends Monster {
 
     /** A short-range clamp: damage, a pull toward the diver, and a brief pin. */
     private void performCrush() {
+        if (this.level.isClientSide || this.isStalking() || this.isPostKillDespawning()) {
+            return;
+        }
         Vec3 forward = this.horizontalViewVector();
         AABB area = this.getBoundingBox().inflate(2.1D, 0.8D, 2.1D);
         List<LivingEntity> victims = this.level.getEntitiesOfClass(
@@ -1465,7 +1487,8 @@ public class BrassDiverEntity extends Monster {
 
     /** Fires the hook; the chain and pull are handled after a real collision. */
     private void performHarpoon(LivingEntity target) {
-        if (target instanceof BrassDiverEntity || this.isChaining()
+        if (target == null || !target.isAlive() || target instanceof BrassDiverEntity
+                || this.isStalking() || this.isPostKillDespawning() || this.isChaining()
                 || this.entityData.get(DATA_CHAIN_PROJECTILE_ID) >= 0
                 || this.distanceTo(target) > HARPOON_RANGE || !this.hasLineOfSight(target)) {
             return;
@@ -1474,12 +1497,15 @@ public class BrassDiverEntity extends Monster {
         Vec3 aim = new Vec3(target.getX(), target.getY() + target.getEyeHeight() * 0.7D, target.getZ());
         Vec3 direction = aim.subtract(origin).normalize();
 
-        HarpoonEntity hook = new HarpoonEntity(ModEntities.HARPOON.get(), this, this.level);
+        // Range is measured from the diver, while the visible projectile starts
+        // at the offset chain anchor. This keeps a target at exactly 30 blocks
+        // reachable without letting the anchor extension increase the range.
+        HarpoonEntity hook = new HarpoonEntity(ModEntities.HARPOON.get(), this, this.level, this.position());
         hook.setPos(origin.x, origin.y, origin.z);
         // Keep the entity hook on a straight chain trajectory so a 30-block
         // shot stays on its aim. PlayerHarpoonEntity physics are independent.
         hook.setNoGravity(true);
-        hook.shoot(direction.x, direction.y, direction.z, HARPOON_SPEED, 0.08F);
+        hook.shoot(direction.x, direction.y, direction.z, HARPOON_SPEED, 0.0F);
         if (this.level.addFreshEntity(hook)) {
             this.trackChainProjectile(hook);
             this.playSound(this.getHarpoonSound(), 1.15F, 0.78F);
@@ -1496,7 +1522,9 @@ public class BrassDiverEntity extends Monster {
         }
         Vec3 destination = target.position();
         Vec3 direction = new Vec3(destination.x - this.getX(), 0.0D, destination.z - this.getZ());
+        double targetDistance = direction.length();
         direction = direction.lengthSqr() < 1.0E-6D ? this.horizontalViewVector() : direction.normalize();
+        double maxForward = targetDistance > 1.0E-6D ? Math.min(2.5D, targetDistance) : 2.5D;
         AABB area = this.getBoundingBox().inflate(2.5D, 0.0D, 2.5D);
         BlockPos min = new BlockPos(Mth.floor(area.minX), Mth.floor(this.getY()) - 1, Mth.floor(area.minZ));
         BlockPos max = new BlockPos(Mth.floor(area.maxX - 1.0E-7D), Mth.floor(area.maxY),
@@ -1513,7 +1541,9 @@ public class BrassDiverEntity extends Monster {
             }
             double forward = offset.dot(direction);
             Vec3 perpendicular = offset.subtract(direction.scale(forward));
-            if (forward >= -0.75D && forward <= 2.5D && perpendicular.lengthSqr() <= 1.5D * 1.5D) {
+            if (forward >= 0.0D && forward <= maxForward
+                    && perpendicular.lengthSqr() <= 1.5D * 1.5D
+                    && this.isDoorBashObstruction(pos, state, direction)) {
                 blocks.add(pos.immutable());
             }
         }
@@ -1527,9 +1557,28 @@ public class BrassDiverEntity extends Monster {
                 || isGlass(state);
     }
 
+    /** Only a collision shape touching the immediate approach is an obstruction. */
+    private boolean isDoorBashObstruction(BlockPos pos, BlockState state, Vec3 direction) {
+        VoxelShape shape = state.getCollisionShape(this.level, pos);
+        if (shape.isEmpty()) {
+            // Open doors and gates are passable and must not be broken for fun.
+            return false;
+        }
+        AABB pathBox = this.getBoundingBox()
+                .inflate(DOOR_BASH_PATH_INFLATE, 0.0D, DOOR_BASH_PATH_INFLATE)
+                .expandTowards(direction.scale(DOOR_BASH_PATH_REACH));
+        for (AABB shapeBox : shape.toAabbs()) {
+            if (pathBox.intersects(shapeBox.move(pos))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void performDoorBash() {
         LivingEntity target = this.getTarget();
-        if (this.level.isClientSide || target == null || !target.isAlive()
+        if (this.level.isClientSide || this.isStalking() || this.isPostKillDespawning()
+                || target == null || !target.isAlive()
                 || !ForgeEventFactory.getMobGriefingEvent(this.level, this)) {
             return;
         }
@@ -1558,6 +1607,9 @@ public class BrassDiverEntity extends Monster {
 
     /** A radial valve vent. It has no beam, no sonic boom and no darkness effect. */
     private void performPressureBurst() {
+        if (this.level.isClientSide || this.isStalking() || this.isPostKillDespawning()) {
+            return;
+        }
         final double radius = 5.4D;
         AABB area = this.getBoundingBox().inflate(radius, 1.4D, radius);
         List<LivingEntity> victims = this.level.getEntitiesOfClass(
@@ -1713,6 +1765,9 @@ public class BrassDiverEntity extends Monster {
 
     /** Selects an attack without changing the ordinary diver's cooldown rules. */
     protected AttackType chooseAttack(double distance) {
+        if (this.isStalking() || this.isPostKillDespawning()) {
+            return AttackType.NONE;
+        }
         LivingEntity target = this.getTarget();
         // A confined player must not be answered with a crush or a hook that
         // cannot fit through the opening. This check intentionally comes first.
@@ -1858,7 +1913,11 @@ public class BrassDiverEntity extends Monster {
 
         @Override
         public void tick() {
-            if (this.player == null) {
+            if (this.player == null || this.diver.isStalking() || this.diver.isPostKillDespawning()) {
+                if (this.diver.getAttackType() == AttackType.TUNNEL_GRAB
+                        && this.diver.getAttackRecoveryTick() < 0) {
+                    this.diver.cancelAttack();
+                }
                 return;
             }
             this.diver.getNavigation().stop();
@@ -1948,7 +2007,8 @@ public class BrassDiverEntity extends Monster {
         @Override
         public void tick() {
             LivingEntity target = this.diver.getTarget();
-            if (target == null || !target.isAlive()) {
+            if (this.diver.isStalking() || this.diver.isPostKillDespawning()
+                    || target == null || !target.isAlive()) {
                 if (this.diver.getAttackType() == AttackType.DOOR_BASH
                         && this.diver.getAttackRecoveryTick() < 0) {
                     this.diver.cancelAttack();
@@ -2119,6 +2179,16 @@ public class BrassDiverEntity extends Monster {
 
         @Override
         public void tick() {
+            if (this.diver.isStalking() || this.diver.isPostKillDespawning()) {
+                // A goal that was already running when observation began must
+                // not get one last impact callback before the selector stops it.
+                this.attack = AttackType.NONE;
+                this.attackTick = 0;
+                this.hitDone = false;
+                this.diver.chainCrushPending = false;
+                this.diver.getNavigation().stop();
+                return;
+            }
             if (this.diver.chainCrushPending && !this.diver.isChaining()
                     && this.diver.getAttackType() == AttackType.NONE) {
                 LivingEntity pendingTarget = this.diver.getTarget();
