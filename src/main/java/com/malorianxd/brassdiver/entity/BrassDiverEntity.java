@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -1559,9 +1560,14 @@ public class BrassDiverEntity extends Monster {
 
     /** Only a collision shape touching the immediate approach is an obstruction. */
     private boolean isDoorBashObstruction(BlockPos pos, BlockState state, Vec3 direction) {
+        // Vanilla open doors/gates/trapdoors can retain a thin panel collision
+        // shape even though their LAND pathfinding state is passable. Never
+        // mistake that panel for permission to destroy an open passage.
+        if (state.hasProperty(BlockStateProperties.OPEN) && state.getValue(BlockStateProperties.OPEN)) {
+            return false;
+        }
         VoxelShape shape = state.getCollisionShape(this.level, pos);
         if (shape.isEmpty()) {
-            // Open doors and gates are passable and must not be broken for fun.
             return false;
         }
         AABB pathBox = this.getBoundingBox()

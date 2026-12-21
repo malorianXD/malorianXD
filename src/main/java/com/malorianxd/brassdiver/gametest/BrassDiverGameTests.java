@@ -44,6 +44,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -2656,10 +2658,10 @@ public final class BrassDiverGameTests {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(type, DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 21));
         BlockPos path = new BlockPos(17, 2, 19);
+        BlockPos upper = path.above();
         BlockPos belowPath = new BlockPos(17, 1, 19);
         BlockPos stone = new BlockPos(16, 2, 19);
         BlockState[] obstructions = {
-                Blocks.OAK_DOOR.defaultBlockState(),
                 Blocks.OAK_FENCE_GATE.defaultBlockState(),
                 Blocks.OAK_TRAPDOOR.defaultBlockState(),
                 Blocks.GLASS.defaultBlockState(),
@@ -2667,7 +2669,25 @@ public final class BrassDiverGameTests {
         };
         try {
             diver.setTarget(target);
+            // Use a real double-high door. A lower-only door can be removed by
+            // vanilla neighbor updates before the attack is even invoked.
+            clearDoorFixture(helper, path);
+            setDoorFixture(helper, path, false);
+            helper.setBlock(belowPath, Blocks.GLASS);
+            helper.setBlock(stone, Blocks.STONE);
+            invoke(diver, "performAttack", new Class<?>[]{
+                    BrassDiverEntity.AttackType.class, LivingEntity.class
+            }, BrassDiverEntity.AttackType.DOOR_BASH, target);
+            if (!check(helper, helper.getBlockState(path).isAir() && helper.getBlockState(upper).isAir(),
+                    "Door bash left a closed double-door obstruction for " + type, diver)
+                    || !check(helper, helper.getBlockState(belowPath).is(Blocks.GLASS)
+                                    && helper.getBlockState(stone).is(Blocks.STONE),
+                            "Door bash destroyed below-path glass or unlisted stone for " + type, diver)) {
+                return false;
+            }
+
             for (BlockState obstruction : obstructions) {
+                clearDoorFixture(helper, path);
                 helper.setBlock(path, obstruction);
                 // This block is inside the legacy broad scan, but below the
                 // diver's collision box and therefore not a route obstruction.
@@ -2676,7 +2696,7 @@ public final class BrassDiverGameTests {
                 invoke(diver, "performAttack", new Class<?>[]{
                         BrassDiverEntity.AttackType.class, LivingEntity.class
                 }, BrassDiverEntity.AttackType.DOOR_BASH, target);
-                if (!check(helper, helper.getBlockState(path).isAir(),
+                if (!check(helper, helper.getBlockState(path).isAir() && helper.getBlockState(upper).isAir(),
                         "Door bash left a genuine path obstruction at " + path + " for " + type, diver)
                         || !check(helper, helper.getBlockState(belowPath).is(Blocks.GLASS),
                                 "Door bash destroyed non-obstructing glass below the path for " + type, diver)
@@ -2684,21 +2704,44 @@ public final class BrassDiverGameTests {
                                 "Door bash destroyed an unlisted stone block for " + type, diver)) {
                     return false;
                 }
-                helper.setBlock(path, Blocks.AIR);
-                helper.setBlock(belowPath, Blocks.AIR);
             }
 
-            // An open door has no collision shape and must survive even when
-            // it occupies the same forward position as a closed obstruction.
-            helper.setBlock(path, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.OPEN, true));
+            // Open doors retain a thin panel shape in vanilla, but are still
+            // passable and must not be destroyed. Check both halves explicitly.
+            clearDoorFixture(helper, path);
+            setDoorFixture(helper, path, true);
             helper.setBlock(belowPath, Blocks.GLASS);
             invoke(diver, "performAttack", new Class<?>[]{
                     BrassDiverEntity.AttackType.class, LivingEntity.class
             }, BrassDiverEntity.AttackType.DOOR_BASH, target);
-            return check(helper, helper.getBlockState(path).is(Blocks.OAK_DOOR)
+            if (!check(helper, helper.getBlockState(path).is(Blocks.OAK_DOOR)
+                            && helper.getBlockState(upper).is(Blocks.OAK_DOOR)
                             && helper.getBlockState(path).getValue(DoorBlock.OPEN)
+                            && helper.getBlockState(upper).getValue(DoorBlock.OPEN)
                             && helper.getBlockState(belowPath).is(Blocks.GLASS),
-                    "Door bash destroyed an open/passable door or nearby decoration for " + type, diver);
+                    "Door bash destroyed an open double door or nearby decoration for " + type, diver)) {
+                return false;
+            }
+
+            BlockState[] passable = {
+                    Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(BlockStateProperties.OPEN, true),
+                    Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true)
+            };
+            for (BlockState state : passable) {
+                clearDoorFixture(helper, path);
+                helper.setBlock(path, state);
+                helper.setBlock(belowPath, Blocks.GLASS);
+                invoke(diver, "performAttack", new Class<?>[]{
+                        BrassDiverEntity.AttackType.class, LivingEntity.class
+                }, BrassDiverEntity.AttackType.DOOR_BASH, target);
+                if (!check(helper, helper.getBlockState(path).is(state.getBlock())
+                                && helper.getBlockState(path).getValue(BlockStateProperties.OPEN)
+                                && helper.getBlockState(belowPath).is(Blocks.GLASS),
+                        "Door bash destroyed an open/passable block for " + type, diver)) {
+                    return false;
+                }
+            }
+            return true;
         } catch (ReflectiveOperationException exception) {
             helper.fail("Could not exercise door bashing for " + type + ": " + exception, diver);
             return false;
@@ -2706,6 +2749,21 @@ public final class BrassDiverGameTests {
             diver.discard();
             target.discard();
         }
+    }
+
+    private static void clearDoorFixture(GameTestHelper helper, BlockPos lower) {
+        helper.getLevel().setBlock(helper.absolutePos(lower), Blocks.AIR.defaultBlockState(), 2);
+        helper.getLevel().setBlock(helper.absolutePos(lower.above()), Blocks.AIR.defaultBlockState(), 2);
+    }
+
+    private static void setDoorFixture(GameTestHelper helper, BlockPos lower, boolean open) {
+        BlockState lowerState = Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.OPEN, open)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+        BlockState upperState = lowerState.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        // Flag 2 avoids neighbor updates while assembling the two halves.
+        helper.getLevel().setBlock(helper.absolutePos(lower.above()), upperState, 2);
+        helper.getLevel().setBlock(helper.absolutePos(lower), lowerState, 2);
     }
 
     private static IronGolem target(GameTestHelper helper, BlockPos pos) {
