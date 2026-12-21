@@ -135,5 +135,54 @@
     "sounds": [
       { "name": "brassdiver:corrupted_slam", "volume": 1.0, "attenuation_distance": 48 }
     ]
+  },
+  "spring_loaded_old_man.tick_ambient": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.tick_ambient",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/tick_ambient", "volume": 0.72, "pitch": 0.72, "attenuation_distance": 32 }
+    ]
+  },
+  "spring_loaded_old_man.ratchet_windup": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.ratchet_windup",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/ratchet_windup", "volume": 0.9, "pitch": 0.68, "attenuation_distance": 48 }
+    ]
+  },
+  "spring_loaded_old_man.spring_release": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.spring_release",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/spring_release", "volume": 1.0, "pitch": 0.62, "attenuation_distance": 48 }
+    ]
+  },
+  "spring_loaded_old_man.metal_scrape_crawl": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.metal_scrape_crawl",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/metal_scrape_crawl", "volume": 0.82, "pitch": 0.55, "attenuation_distance": 32 }
+    ]
+  },
+  "spring_loaded_old_man.step_heavy": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.step_heavy",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/step_heavy", "volume": 0.9, "pitch": 0.58, "attenuation_distance": 32 }
+    ]
+  },
+  "spring_loaded_old_man.hurt": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.hurt",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/hurt", "volume": 0.9, "pitch": 0.64, "attenuation_distance": 32 }
+    ]
+  },
+  "spring_loaded_old_man.death": {
+    "category": "hostile",
+    "subtitle": "subtitles.brassdiver.spring_loaded_old_man.death",
+    "sounds": [
+      { "name": "brassdiver:spring_loaded_old_man/death", "volume": 1.0, "pitch": 0.52, "attenuation_distance": 48, "stream": true }
+    ]
   }
 }

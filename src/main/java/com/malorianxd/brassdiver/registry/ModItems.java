@@ -2,7 +2,6 @@ package com.malorianxd.brassdiver.registry;
 
 import com.malorianxd.brassdiver.BrassDiverMod;
 import com.malorianxd.brassdiver.item.HarpoonGunItem;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.registries.DeferredRegister;
@@ -31,6 +30,16 @@ public final class ModItems {
             )
     );
 
+    public static final RegistryObject<Item> SPRING_LOADED_OLD_MAN_SPAWN_EGG = ITEMS.register(
+            "spring_loaded_old_man_spawn_egg",
+            () -> new ForgeSpawnEggItem(
+                    ModEntities.SPRING_LOADED_OLD_MAN,
+                    0x202B29,
+                    0xE87524,
+                    new Item.Properties().tab(BrassDiverMod.CREATIVE_TAB)
+            )
+    );
+
     public static final RegistryObject<Item> BROKEN_SPOOL = ITEMS.register(
             "broken_spool",
             () -> new Item(new Item.Properties().tab(BrassDiverMod.CREATIVE_TAB))
@@ -42,7 +51,7 @@ public final class ModItems {
                     ModEntities.BRASS_DIVER,
                     0x8B5A2B,
                     0x102A2D,
-                    new Item.Properties().tab(CreativeModeTab.TAB_MISC)
+                    new Item.Properties().tab(BrassDiverMod.CREATIVE_TAB)
             )
     );
 

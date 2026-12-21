@@ -5,6 +5,7 @@ import com.malorianxd.brassdiver.entity.BrassDiverEntity;
 import com.malorianxd.brassdiver.entity.CorruptedBrassDiverEntity;
 import com.malorianxd.brassdiver.entity.HarpoonEntity;
 import com.malorianxd.brassdiver.entity.PlayerHarpoonEntity;
+import com.malorianxd.brassdiver.entity.SpringLoadedOldManEntity;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -15,6 +16,8 @@ import net.minecraftforge.registries.RegistryObject;
 public final class ModEntities {
     public static final float BRASS_DIVER_WIDTH = 1.35F;
     public static final float BRASS_DIVER_HEIGHT = 3.85F;
+    public static final float SPRING_LOADED_OLD_MAN_WIDTH = 1.2F;
+    public static final float SPRING_LOADED_OLD_MAN_HEIGHT = 6.5F;
 
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, BrassDiverMod.MOD_ID);
@@ -34,6 +37,14 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .updateInterval(1)
                     .build(new ResourceLocation(BrassDiverMod.MOD_ID, "broken_spear").toString()));
+
+    public static final RegistryObject<EntityType<SpringLoadedOldManEntity>> SPRING_LOADED_OLD_MAN =
+            ENTITIES.register("spring_loaded_old_man", () -> EntityType.Builder
+                    .of(SpringLoadedOldManEntity::new, MobCategory.MONSTER)
+                    .sized(SPRING_LOADED_OLD_MAN_WIDTH, SPRING_LOADED_OLD_MAN_HEIGHT)
+                    .clientTrackingRange(12)
+                    .updateInterval(1)
+                    .build(new ResourceLocation(BrassDiverMod.MOD_ID, "spring_loaded_old_man").toString()));
 
     public static final RegistryObject<EntityType<HarpoonEntity>> HARPOON =
             ENTITIES.register("harpoon", () -> EntityType.Builder

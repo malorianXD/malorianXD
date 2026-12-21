@@ -3,8 +3,10 @@
   "entity.brassdiver.harpoon": "Крюк с цепью",
   "entity.brassdiver.player_harpoon": "Гарпун гарпунной винтовки",
   "entity.brassdiver.broken_spear": "Сломанное Копьё",
+  "entity.brassdiver.spring_loaded_old_man": "Дед на пружинах",
   "item.brassdiver.brass_diver_spawn_egg": "Яйцо призыва Копья Михаила",
   "item.brassdiver.broken_spear_spawn_egg": "Яйцо призыва Сломанного Копья",
+  "item.brassdiver.spring_loaded_old_man_spawn_egg": "Яйцо призыва Деда на пружинах",
   "item.brassdiver.broken_spool": "Сорванная катушка",
   "item.brassdiver.harpoon_gun": "Гарпунная винтовка",
   "itemGroup.brassdiver": "Brass Diver",
@@ -23,5 +25,12 @@
   "subtitles.brassdiver.corrupted_step": "Скрежет сломанного металла и волочение",
   "subtitles.brassdiver.corrupted_hurt": "Треснувшая латунь звенит, вырываясь давлением",
   "subtitles.brassdiver.corrupted_death": "Сломанное Копьё разгерметизируется с электрическим треском",
-  "subtitles.brassdiver.corrupted_slam": "Гулкий удар выбрасывает пар и электрический разряд"
+  "subtitles.brassdiver.corrupted_slam": "Гулкий удар выбрасывает пар и электрический разряд",
+  "subtitles.brassdiver.spring_loaded_old_man.tick_ambient": "В темноте далеко тикает часовой механизм",
+  "subtitles.brassdiver.spring_loaded_old_man.ratchet_windup": "Большая храповая шестерня туго заводится",
+  "subtitles.brassdiver.spring_loaded_old_man.spring_release": "Сжатые пружины с металлическим треском раскрываются",
+  "subtitles.brassdiver.spring_loaded_old_man.metal_scrape_crawl": "Железные конечности скребут по земле",
+  "subtitles.brassdiver.spring_loaded_old_man.step_heavy": "Тяжёлая механическая ступня опускается на землю",
+  "subtitles.brassdiver.spring_loaded_old_man.hurt": "Старый железный каркас звенит и дрожит",
+  "subtitles.brassdiver.spring_loaded_old_man.death": "Заведённый механизм раскручивается и замолкает"
 }

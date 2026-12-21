@@ -30,6 +30,13 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> CORRUPTED_HURT = register("corrupted_hurt");
     public static final RegistryObject<SoundEvent> CORRUPTED_DEATH = register("corrupted_death");
     public static final RegistryObject<SoundEvent> CORRUPTED_SLAM = register("corrupted_slam");
+    public static final RegistryObject<SoundEvent> OLD_MAN_AMBIENT = register("spring_loaded_old_man.tick_ambient");
+    public static final RegistryObject<SoundEvent> OLD_MAN_RATCHET = register("spring_loaded_old_man.ratchet_windup");
+    public static final RegistryObject<SoundEvent> OLD_MAN_SPRING_RELEASE = register("spring_loaded_old_man.spring_release");
+    public static final RegistryObject<SoundEvent> OLD_MAN_SCRAPE = register("spring_loaded_old_man.metal_scrape_crawl");
+    public static final RegistryObject<SoundEvent> OLD_MAN_STEP = register("spring_loaded_old_man.step_heavy");
+    public static final RegistryObject<SoundEvent> OLD_MAN_HURT = register("spring_loaded_old_man.hurt");
+    public static final RegistryObject<SoundEvent> OLD_MAN_DEATH = register("spring_loaded_old_man.death");
 
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> new SoundEvent(

@@ -3,8 +3,10 @@
   "entity.brassdiver.harpoon": "Chain Hook",
   "entity.brassdiver.player_harpoon": "Harpoon Gun Projectile",
   "entity.brassdiver.broken_spear": "Broken Spear",
+  "entity.brassdiver.spring_loaded_old_man": "Spring-loaded Old Man",
   "item.brassdiver.brass_diver_spawn_egg": "Michael's Spear Spawn Egg",
   "item.brassdiver.broken_spear_spawn_egg": "Broken Spear Spawn Egg",
+  "item.brassdiver.spring_loaded_old_man_spawn_egg": "Spring-loaded Old Man Spawn Egg",
   "item.brassdiver.broken_spool": "Overloaded Spool",
   "item.brassdiver.harpoon_gun": "Harpoon Gun",
   "itemGroup.brassdiver": "Brass Diver",
@@ -23,5 +25,12 @@
   "subtitles.brassdiver.corrupted_step": "Broken metal scrapes and drags",
   "subtitles.brassdiver.corrupted_hurt": "Cracked brass rings as pressure escapes",
   "subtitles.brassdiver.corrupted_death": "Broken Spear depressurizes with an electrical crackle",
-  "subtitles.brassdiver.corrupted_slam": "A thunderous slam vents steam and electricity"
+  "subtitles.brassdiver.corrupted_slam": "A thunderous slam vents steam and electricity",
+  "subtitles.brassdiver.spring_loaded_old_man.tick_ambient": "A distant clockwork tick echoes through the dark",
+  "subtitles.brassdiver.spring_loaded_old_man.ratchet_windup": "A large ratchet winds tight",
+  "subtitles.brassdiver.spring_loaded_old_man.spring_release": "Compressed springs release with a metallic crack",
+  "subtitles.brassdiver.spring_loaded_old_man.metal_scrape_crawl": "Iron limbs scrape across the ground",
+  "subtitles.brassdiver.spring_loaded_old_man.step_heavy": "A heavy mechanical foot lands",
+  "subtitles.brassdiver.spring_loaded_old_man.hurt": "The old iron frame rings and shudders",
+  "subtitles.brassdiver.spring_loaded_old_man.death": "The wind-up mechanism unravels and falls silent"
 }
