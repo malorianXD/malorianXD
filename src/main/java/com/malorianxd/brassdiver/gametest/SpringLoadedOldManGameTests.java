@@ -148,7 +148,7 @@ public final class SpringLoadedOldManGameTests {
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
     public static void observationCloseRangeReleasesIntoHunt(GameTestHelper helper) throws ReflectiveOperationException {
         SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
-        Player player = helper.makeMockPlayer();
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 10));
         try {
             BlockPos oldPos = helper.absolutePos(OLD_MAN_POS);
             BlockPos playerPos = helper.absolutePos(OLD_MAN_POS.offset(0, 0, 10));
@@ -172,6 +172,7 @@ public final class SpringLoadedOldManGameTests {
                     "1.5-second release did not enter HUNT", oldMan);
         } finally {
             oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
         }
         helper.succeed();
     }
@@ -179,7 +180,7 @@ public final class SpringLoadedOldManGameTests {
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 80)
     public static void dashWindupAndWallCollisionStun(GameTestHelper helper) throws ReflectiveOperationException {
         SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
-        Player player = helper.makeMockPlayer();
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 15));
         try {
             BlockPos oldPos = helper.absolutePos(OLD_MAN_POS);
             BlockPos playerPos = helper.absolutePos(OLD_MAN_POS.offset(0, 0, 15));
@@ -216,6 +217,7 @@ public final class SpringLoadedOldManGameTests {
                     "2.5-second stun did not recover into hunt", oldMan);
         } finally {
             oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
         }
         helper.succeed();
     }
@@ -347,6 +349,7 @@ public final class SpringLoadedOldManGameTests {
         BlockPos absolute = helper.absolutePos(pos);
         player.setPos(absolute.getX() + 0.5D, absolute.getY(), absolute.getZ() + 0.5D);
         level.addNewPlayer(player);
+        player.setGameMode(GameType.SURVIVAL);
         return player;
     }
 
