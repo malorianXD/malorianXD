@@ -28,6 +28,7 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Deterministic regression coverage for the independent old-man director. */
 @GameTestHolder(BrassDiverMod.MOD_ID)
@@ -49,7 +50,7 @@ public final class SpringLoadedOldManGameTests {
     }
 
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
-    public static void oldManAttributesAndPostures(GameTestHelper helper) {
+    public static void oldManAttributesAndPostures(GameTestHelper helper) throws ReflectiveOperationException {
         SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
         try {
             check(helper, oldMan.getMaxHealth() == 100.0F
@@ -59,6 +60,17 @@ public final class SpringLoadedOldManGameTests {
                     "Old man attributes do not match the spec", oldMan);
             check(helper, oldMan.getBbWidth() == 1.2F && oldMan.getBbHeight() == 6.5F,
                     "Standing hitbox is not 1.2 x 6.5", oldMan);
+            setFloatData(oldMan, "DATA_FOLD", 1.0F);
+            oldMan.refreshDimensions();
+            check(helper, oldMan.getBbWidth() == 1.2F && oldMan.getBbHeight() == 2.5F,
+                    "Folded hitbox is not 1.2 x 2.5", oldMan);
+            setFloatData(oldMan, "DATA_FOLD", 0.0F);
+            setFloatData(oldMan, "DATA_CROUCH", 1.0F);
+            oldMan.refreshDimensions();
+            check(helper, oldMan.getBbHeight() == 5.0F,
+                    "Windup hitbox did not crouch to 5 blocks", oldMan);
+            setFloatData(oldMan, "DATA_CROUCH", 0.0F);
+            oldMan.refreshDimensions();
             check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
                             && oldMan.getAnimationName().equals("idle_observe"),
                     "Old man did not start in idle_observe", oldMan);
@@ -207,6 +219,41 @@ public final class SpringLoadedOldManGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 100)
+    public static void liveObservationDoesNotAggroOrDamage(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 30));
+        AtomicInteger ticks = new AtomicInteger();
+        float before = player.getHealth();
+        try {
+            oldMan.beginObservation(player);
+            setField(oldMan, "observationRelocationPending", false);
+            player.setYRot(0.0F);
+            player.setXRot(0.0F);
+            helper.onEachTick(ticks::incrementAndGet);
+            helper.succeedWhen(() -> {
+                if (ticks.get() < 40) {
+                    return;
+                }
+                try {
+                    check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
+                                    && oldMan.getTarget() == null
+                                    && player.getHealth() == before
+                                    && oldMan.getTension() > 0.0F && oldMan.getTension() < 100.0F,
+                            "Live observe tick caused aggression, damage, or instant hunt", oldMan);
+                } finally {
+                    oldMan.discard();
+                    helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                }
+            });
+        } catch (ReflectiveOperationException exception) {
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            throw exception;
+        }
+    }
+
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
     public static void targetLossWaitsWithoutReleasingOwnership(GameTestHelper helper)
             throws ReflectiveOperationException {
@@ -264,6 +311,15 @@ public final class SpringLoadedOldManGameTests {
         player.setPos(absolute.getX() + 0.5D, absolute.getY(), absolute.getZ() + 0.5D);
         level.addNewPlayer(player);
         return player;
+    }
+
+    private static void setFloatData(SpringLoadedOldManEntity oldMan, String name, float value)
+            throws ReflectiveOperationException {
+        Field field = SpringLoadedOldManEntity.class.getDeclaredField(name);
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        EntityDataAccessor<Float> accessor = (EntityDataAccessor<Float>) field.get(null);
+        oldMan.getEntityData().set(accessor, value);
     }
 
     private static void setStateTick(SpringLoadedOldManEntity oldMan, int value)
