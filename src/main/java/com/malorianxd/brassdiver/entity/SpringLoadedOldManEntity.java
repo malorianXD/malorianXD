@@ -171,6 +171,12 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     private void tickServer(ServerLevel level) {
+        // Game mode can change while the old man is already hunting. Drop an
+        // ignored target immediately instead of letting a dash or claw finish.
+        if (this.disengageIgnoredTarget(level)) {
+            this.updatePosture(level, null);
+            return;
+        }
         if (this.dashCooldown > 0) {
             this.dashCooldown--;
         }
@@ -331,7 +337,7 @@ public class SpringLoadedOldManEntity extends Monster {
 
     private void tickDash(ServerLevel level, @Nullable Player player) {
         this.getNavigation().stop();
-        if (player != null && !this.dashHit && this.distanceTo(player) <= 1.8D) {
+        if (isValidPlayerTarget(player) && !this.dashHit && this.distanceTo(player) <= 1.8D) {
             this.dashHit = true;
             if (player.hurt(DamageSource.mobAttack(this), DASH_DAMAGE)) {
                 Vec3 knockback = this.dashDirection.scale(1.8D).add(0.0D, 0.65D, 0.0D);
@@ -559,13 +565,55 @@ public class SpringLoadedOldManEntity extends Monster {
         this.setXRot((float) (-Mth.atan2(vertical, horizontal) * 180.0D / Math.PI));
     }
 
+    /** Creative and spectator players are observers, never valid prey. */
+    public static boolean isValidPlayerTarget(@Nullable Player player) {
+        return player != null && player.isAlive() && !player.isSpectator() && !player.isCreative();
+    }
+
+    /**
+     * Clears a target that became creative/spectator after being acquired.
+     * Offline and dead targets still use the normal persisted target-loss path.
+     */
+    private boolean disengageIgnoredTarget(ServerLevel level) {
+        boolean cleared = false;
+        if (this.getTarget() instanceof Player current && !isValidPlayerTarget(current)) {
+            this.superSetTarget(null);
+            cleared = true;
+        }
+        if (this.targetUUID == null) {
+            if (cleared && this.getState() != State.WAITING) {
+                this.beginObservation(null);
+            }
+            return cleared;
+        }
+        for (Player player : level.players()) {
+            if (!player.getUUID().equals(this.targetUUID)
+                    || (!player.isCreative() && !player.isSpectator())) {
+                continue;
+            }
+            this.superSetTarget(null);
+            this.targetUUID = null;
+            this.lostTicks = 0;
+            this.setTension(0.0F);
+            this.entityData.set(DATA_VISOR_FLASH, false);
+            if (this.getState() == State.WAITING) {
+                this.getNavigation().stop();
+                this.setDeltaMovement(Vec3.ZERO);
+            } else {
+                this.beginObservation(null);
+            }
+            return true;
+        }
+        return cleared;
+    }
+
     @Nullable
     private Player resolveTarget() {
         if (this.targetUUID == null || !(this.level instanceof ServerLevel level)) {
             return null;
         }
         for (Player player : level.players()) {
-            if (player.getUUID().equals(this.targetUUID) && player.isAlive() && !player.isSpectator()) {
+            if (player.getUUID().equals(this.targetUUID) && isValidPlayerTarget(player)) {
                 return player;
             }
         }
@@ -573,6 +621,9 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     public void beginObservation(@Nullable Player player) {
+        if (!isValidPlayerTarget(player)) {
+            player = null;
+        }
         this.targetUUID = player == null ? null : player.getUUID();
         this.setState(State.OBSERVE);
         this.setTension(0.0F);
@@ -605,6 +656,10 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     public void beginHunt(@Nullable Player player) {
+        if (player != null && !isValidPlayerTarget(player)) {
+            this.beginObservation(null);
+            return;
+        }
         if (player == null) {
             if (this.targetUUID == null) {
                 this.beginObservation(null);
@@ -626,6 +681,10 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     private void beginWindup(Player player) {
+        if (!isValidPlayerTarget(player)) {
+            this.beginObservation(null);
+            return;
+        }
         this.targetUUID = player.getUUID();
         this.setState(State.WINDUP);
         this.dashCooldown = DASH_COOLDOWN_TICKS;
@@ -635,6 +694,10 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     private void startDash(@Nullable Player player) {
+        if (player != null && !isValidPlayerTarget(player)) {
+            this.beginObservation(null);
+            return;
+        }
         if (player == null) {
             this.beginHunt(null);
             return;
@@ -655,6 +718,10 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     private void beginLeap(Player player) {
+        if (!isValidPlayerTarget(player)) {
+            this.beginObservation(null);
+            return;
+        }
         this.leapStart = this.position();
         this.leapDirection = horizontalDirection(player);
         this.leapStruck = false;
@@ -711,7 +778,12 @@ public class SpringLoadedOldManEntity extends Monster {
     @Override
     public void setTarget(@Nullable LivingEntity target) {
         State state = this.getState();
-        if (state == State.OBSERVE || state == State.RELEASING || state == State.WAITING
+        if (target instanceof Player player && !isValidPlayerTarget(player)) {
+            if (player.getUUID().equals(this.targetUUID)) {
+                this.targetUUID = null;
+            }
+            super.setTarget(null);
+        } else if (state == State.OBSERVE || state == State.RELEASING || state == State.WAITING
                 || state == State.STUNNED || !(target instanceof Player)) {
             super.setTarget(null);
         } else {
@@ -721,6 +793,9 @@ public class SpringLoadedOldManEntity extends Monster {
 
     @Override
     public boolean doHurtTarget(Entity target) {
+        if (target instanceof Player player && !isValidPlayerTarget(player)) {
+            return false;
+        }
         boolean hurt = super.doHurtTarget(target);
         if (hurt && target instanceof LivingEntity living) {
             Vec3 direction = living.position().subtract(this.position()).normalize();

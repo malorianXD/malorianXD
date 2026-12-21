@@ -163,7 +163,7 @@ public final class SpringLoadedOldManDirector extends SavedData {
         }
         entity.setDirectorManaged(true);
         if (entity.getTargetUUID() == null) {
-            Player nearest = level.getNearestPlayer(entity, 65.0D);
+            Player nearest = findNearestValidPlayer(level, entity, 65.0D);
             if (nearest != null) {
                 entity.beginObservation(nearest);
             }
@@ -292,7 +292,7 @@ public final class SpringLoadedOldManDirector extends SavedData {
         }
         List<ServerPlayer> candidates = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
-            if (player.isAlive() && !player.isSpectator()) {
+            if (SpringLoadedOldManEntity.isValidPlayerTarget(player)) {
                 candidates.add(player);
             }
         }
@@ -304,7 +304,7 @@ public final class SpringLoadedOldManDirector extends SavedData {
 
     public boolean trySpawnForPlayer(ServerLevel level, Player player, net.minecraft.util.RandomSource random) {
         if (this.activeEntityUUID != null || this.realTicks < this.graceUntilTick
-                || !player.isAlive() || player.isSpectator()
+                || !SpringLoadedOldManEntity.isValidPlayerTarget(player)
                 || level.getDifficulty() == Difficulty.PEACEFUL) {
             return false;
         }
@@ -407,12 +407,30 @@ public final class SpringLoadedOldManDirector extends SavedData {
     }
 
     @Nullable
+    private static Player findNearestValidPlayer(ServerLevel level, SpringLoadedOldManEntity entity,
+                                                  double range) {
+        Player nearest = null;
+        double nearestDistance = range * range;
+        for (ServerPlayer player : level.players()) {
+            if (!SpringLoadedOldManEntity.isValidPlayerTarget(player)) {
+                continue;
+            }
+            double distance = entity.distanceToSqr(player);
+            if (distance <= nearestDistance) {
+                nearest = player;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    @Nullable
     private static ServerPlayer findPlayer(ServerLevel level, @Nullable UUID uuid) {
         if (uuid == null) {
             return null;
         }
         for (ServerPlayer player : level.players()) {
-            if (player.getUUID().equals(uuid) && player.isAlive() && !player.isSpectator()) {
+            if (player.getUUID().equals(uuid) && SpringLoadedOldManEntity.isValidPlayerTarget(player)) {
                 return player;
             }
         }

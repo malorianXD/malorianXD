@@ -20,6 +20,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -252,6 +253,41 @@ public final class SpringLoadedOldManGameTests {
             helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
             throw exception;
         }
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void creativeTargetIsIgnoredAndDisengaged(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 4));
+        try {
+            player.setGameMode(GameType.SURVIVAL);
+            oldMan.beginHunt(player);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.HUNT
+                            && oldMan.getTarget() == player,
+                    "Survival player did not start the control hunt", oldMan);
+
+            player.setGameMode(GameType.CREATIVE);
+            Method tickServer = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "tickServer", ServerLevel.class);
+            tickServer.setAccessible(true);
+            tickServer.invoke(oldMan, helper.getLevel());
+            float health = player.getHealth();
+            check(helper, !SpringLoadedOldManEntity.isValidPlayerTarget(player)
+                            && oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
+                            && oldMan.getTarget() == null && oldMan.getTargetUUID() == null,
+                    "Creative switch did not immediately disengage the old man", oldMan);
+
+            oldMan.beginHunt(player);
+            boolean hurt = oldMan.doHurtTarget(player);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
+                            && oldMan.getTarget() == null && !hurt && player.getHealth() == health,
+                    "Creative player could still be hunted or damaged", oldMan);
+        } finally {
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
