@@ -13,12 +13,12 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 /** Full-bright orange visor; every non-visor texel is transparent. */
-public final class SpringLoadedOldManEyesLayer extends EyesLayer<SpringLoadedOldManEntity, SpringLoadedOldManModel> {
+public final class SpringLoadedOldManEyesLayer extends EyesLayer<SpringLoadedOldManEntity, SpringLoadedOldManModel<SpringLoadedOldManEntity>> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(
             BrassDiverMod.MOD_ID, "textures/entity/spring_loaded_old_man_eyes.png");
     private static final RenderType VISOR_GLOW = RenderType.eyes(TEXTURE);
 
-    public SpringLoadedOldManEyesLayer(RenderLayerParent<SpringLoadedOldManEntity, SpringLoadedOldManModel> parent) {
+    public SpringLoadedOldManEyesLayer(RenderLayerParent<SpringLoadedOldManEntity, SpringLoadedOldManModel<SpringLoadedOldManEntity>> parent) {
         super(parent);
     }
 

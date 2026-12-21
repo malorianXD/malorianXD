@@ -197,6 +197,11 @@ public class SpringLoadedOldManEntity extends Monster {
             this.updatePosture(level, player);
             return;
         }
+        if (state != State.OBSERVE && state != State.RELEASING && state != State.WAITING
+                && this.tickTargetLoss(level, player)) {
+            this.updatePosture(level, player);
+            return;
+        }
         if (state == State.OBSERVE) {
             this.tickObserve(level, player);
         } else if (state == State.RELEASING) {
@@ -278,9 +283,6 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     private void tickHunt(ServerLevel level, @Nullable Player player) {
-        if (this.tickTargetLoss(level, player)) {
-            return;
-        }
         if (player == null) {
             return;
         }
@@ -288,7 +290,7 @@ public class SpringLoadedOldManEntity extends Monster {
         this.getLookControl().setLookAt(player, 35.0F, 35.0F);
         double distance = this.distanceTo(player);
         double vertical = player.getY() - this.getY();
-        double horizontal = Math.sqrt(this.distanceToSqr(player) - vertical * vertical);
+        double horizontal = Math.sqrt(Math.max(0.0D, this.distanceToSqr(player) - vertical * vertical));
 
         if (vertical >= 3.0D && vertical <= 7.0D && horizontal <= 7.0D
                 && this.leapCooldown <= 0 && this.hasLineOfSight(player)) {
@@ -366,6 +368,7 @@ public class SpringLoadedOldManEntity extends Monster {
         Vec3 desired = this.leapDirection.scale(forward).add(0.0D, height, 0.0D);
         Vec3 currentOffset = this.position().subtract(this.leapStart);
         Vec3 step = desired.subtract(currentOffset);
+        this.horizontalCollision = false;
         this.move(MoverType.SELF, step);
         this.setDeltaMovement(Vec3.ZERO);
         if (!this.leapStruck && progress >= 0.42F && progress <= 0.62F && player != null
@@ -389,11 +392,7 @@ public class SpringLoadedOldManEntity extends Monster {
         this.setDeltaMovement(Vec3.ZERO);
         if (this.getStateTick() >= STUN_TICKS) {
             this.setNoGravity(false);
-            if (player == null) {
-                this.beginObservation(null);
-            } else {
-                this.beginHunt(player);
-            }
+            this.beginHunt(player);
         }
     }
 
@@ -472,7 +471,7 @@ public class SpringLoadedOldManEntity extends Monster {
         BlockPos max = new BlockPos(Math.floor(standing.maxX), Math.floor(this.getY() + 6.5D), Math.floor(standing.maxZ));
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             BlockState state = this.level.getBlockState(pos);
-            if (!state.isAir() && pos.getY() - this.getY() >= 2.5D && pos.getY() - this.getY() <= 6.5D) {
+            if (!state.isAir() && isFoldObstacleHeight(pos.getY() - this.getY())) {
                 return true;
             }
         }
@@ -542,7 +541,7 @@ public class SpringLoadedOldManEntity extends Monster {
             return false;
         }
         double dot = player.getViewVector(1.0F).dot(direction.normalize());
-        return dot >= Math.cos(15.0D * DEG_TO_RAD)
+        return dot > Math.cos(15.0D * DEG_TO_RAD)
                 && SpringLoadedOldManSpawnRules.hasDirectLineOfSight(level, player, this.getEyePosition());
     }
 
@@ -608,7 +607,14 @@ public class SpringLoadedOldManEntity extends Monster {
 
     public void beginHunt(@Nullable Player player) {
         if (player == null) {
-            this.beginObservation(null);
+            if (this.targetUUID == null) {
+                this.beginObservation(null);
+            } else {
+                // Keep the UUID while the target is temporarily unavailable;
+                // the common target-loss path owns the subsequent waiting state.
+                this.setState(State.HUNT);
+                this.superSetTarget(null);
+            }
             return;
         }
         this.targetUUID = player.getUUID();
@@ -725,11 +731,14 @@ public class SpringLoadedOldManEntity extends Monster {
         return hurt;
     }
 
+    public static float modifyIncomingDamage(State state, float amount) {
+        // Chosen spec option: the stunned opening is a damage multiplier.
+        return state == State.STUNNED ? amount * 1.5F : amount;
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        // Chosen spec option: the stunned opening is a damage multiplier.
-        float modified = this.getState() == State.STUNNED ? amount * 1.5F : amount;
-        return super.hurt(source, modified);
+        return super.hurt(source, modifyIncomingDamage(this.getState(), amount));
     }
 
     @Override

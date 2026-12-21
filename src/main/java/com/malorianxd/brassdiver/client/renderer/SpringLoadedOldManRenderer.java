@@ -8,12 +8,12 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 
 /** Client renderer for the hand-built spring-loaded frame. */
-public final class SpringLoadedOldManRenderer extends MobRenderer<SpringLoadedOldManEntity, SpringLoadedOldManModel> {
+public final class SpringLoadedOldManRenderer extends MobRenderer<SpringLoadedOldManEntity, SpringLoadedOldManModel<SpringLoadedOldManEntity>> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(
             BrassDiverMod.MOD_ID, "textures/entity/spring_loaded_old_man.png");
 
     public SpringLoadedOldManRenderer(EntityRendererProvider.Context context) {
-        super(context, new SpringLoadedOldManModel(
+        super(context, new SpringLoadedOldManModel<>(
                 context.bakeLayer(SpringLoadedOldManModel.LAYER_LOCATION)), 0.72F);
         this.addLayer(new SpringLoadedOldManEyesLayer(this));
     }

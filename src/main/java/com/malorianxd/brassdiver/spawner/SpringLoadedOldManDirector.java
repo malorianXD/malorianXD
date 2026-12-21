@@ -60,6 +60,7 @@ public final class SpringLoadedOldManDirector extends SavedData {
     private int scheduledTime = -1;
     private boolean rollResolved;
     private int pendingSleepBonus;
+    private long sleepHandledDay = Long.MIN_VALUE;
     private boolean waiting;
     private long relocationAtTick = -1L;
     @Nullable
@@ -79,6 +80,7 @@ public final class SpringLoadedOldManDirector extends SavedData {
         this.scheduledTime = tag.getInt("ScheduledTime");
         this.rollResolved = tag.getBoolean("RollResolved");
         this.pendingSleepBonus = Math.max(0, tag.getInt("PendingSleepBonus"));
+        this.sleepHandledDay = tag.contains("SleepHandledDay") ? tag.getLong("SleepHandledDay") : Long.MIN_VALUE;
         this.waiting = tag.getBoolean("Waiting");
         this.relocationAtTick = tag.contains("RelocationAtTick") ? tag.getLong("RelocationAtTick") : -1L;
         this.waitingTargetUUID = tag.hasUUID("WaitingTargetUUID") ? tag.getUUID("WaitingTargetUUID") : null;
@@ -114,6 +116,7 @@ public final class SpringLoadedOldManDirector extends SavedData {
         tag.putInt("ScheduledTime", this.scheduledTime);
         tag.putBoolean("RollResolved", this.rollResolved);
         tag.putInt("PendingSleepBonus", this.pendingSleepBonus);
+        tag.putLong("SleepHandledDay", this.sleepHandledDay);
         tag.putBoolean("Waiting", this.waiting);
         tag.putLong("RelocationAtTick", this.relocationAtTick);
         if (this.waitingTargetUUID != null) {
@@ -259,13 +262,18 @@ public final class SpringLoadedOldManDirector extends SavedData {
             return;
         }
         long day = Math.floorDiv(level.getDayTime(), DAY_TICKS);
-        if (this.scheduledDay != day || this.rollResolved) {
+        if (this.scheduledDay != day || this.sleepHandledDay == day) {
             return;
         }
-        // Sleeping skips the unresolved check and grants exactly one bonus for
-        // the next night. Additional players/events cannot stack it that night.
-        this.rollResolved = true;
-        this.lastRollDay = day;
+        // Sleeping skips an unresolved check and grants exactly one bonus for
+        // the next night. If the roll already failed, the two specified +10
+        // effects can stack, still capped at 75%. Additional players/events
+        // cannot stack the sleep bonus again that night.
+        if (!this.rollResolved) {
+            this.rollResolved = true;
+            this.lastRollDay = day;
+        }
+        this.sleepHandledDay = day;
         this.pendingSleepBonus = Math.min(CHANCE_STEP_PERCENT,
                 MAX_CHANCE_PERCENT - this.chancePercent);
         this.setDirty();

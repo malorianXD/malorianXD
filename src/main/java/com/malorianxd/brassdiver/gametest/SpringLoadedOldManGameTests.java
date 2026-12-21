@@ -1,0 +1,296 @@
+package com.malorianxd.brassdiver.gametest;
+
+import com.malorianxd.brassdiver.BrassDiverMod;
+import com.malorianxd.brassdiver.entity.SpringLoadedOldManEntity;
+import com.malorianxd.brassdiver.registry.ModEntities;
+import com.malorianxd.brassdiver.registry.ModItems;
+import com.malorianxd.brassdiver.spawner.SpringLoadedOldManDirector;
+import com.malorianxd.brassdiver.spawner.SpringLoadedOldManSpawnRules;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.UUID;
+
+/** Deterministic regression coverage for the independent old-man director. */
+@GameTestHolder(BrassDiverMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class SpringLoadedOldManGameTests {
+    private static final String TEMPLATE = "brassdiver_test";
+    private static final String BATCH = "oldManBatch";
+    private static final BlockPos OLD_MAN_POS = new BlockPos(17, 2, 17);
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void michaelSpearEggUsesModTab(GameTestHelper helper) {
+        check(helper, ModItems.BRASS_DIVER_SPAWN_EGG.get().getItemCategory() == BrassDiverMod.CREATIVE_TAB,
+                "Michael's Spear egg left the Brass Diver tab", null);
+        check(helper, ModItems.BROKEN_SPEAR_SPAWN_EGG.get().getItemCategory() == BrassDiverMod.CREATIVE_TAB,
+                "Broken Spear egg tab regressed", null);
+        check(helper, ModItems.SPRING_LOADED_OLD_MAN_SPAWN_EGG.get().getItemCategory() == BrassDiverMod.CREATIVE_TAB,
+                "Old man egg is not in the mod tab", null);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void oldManAttributesAndPostures(GameTestHelper helper) {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        try {
+            check(helper, oldMan.getMaxHealth() == 100.0F
+                            && oldMan.getAttributeValue(Attributes.ARMOR) == 4.0D
+                            && oldMan.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0.5D
+                            && oldMan.getAttributeValue(Attributes.ATTACK_DAMAGE) == 9.0D,
+                    "Old man attributes do not match the spec", oldMan);
+            check(helper, oldMan.getBbWidth() == 1.2F && oldMan.getBbHeight() == 6.5F,
+                    "Standing hitbox is not 1.2 x 6.5", oldMan);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
+                            && oldMan.getAnimationName().equals("idle_observe"),
+                    "Old man did not start in idle_observe", oldMan);
+            oldMan.beginRelease();
+            check(helper, oldMan.getAnimationName().equals("windup_charge")
+                            && oldMan.isVisorFlashing(), "Release pose/visor did not start", oldMan);
+            oldMan.beginStun();
+            check(helper, oldMan.getAnimationName().equals("stunned")
+                            && SpringLoadedOldManEntity.modifyIncomingDamage(oldMan.getState(), 10.0F) == 15.0F,
+                    "Stunned pose or 1.5x damage opening is wrong", oldMan);
+            check(helper, SpringLoadedOldManEntity.isFoldObstacleHeight(2.5D)
+                            && SpringLoadedOldManEntity.isFoldObstacleHeight(6.5D)
+                            && !SpringLoadedOldManEntity.isFoldObstacleHeight(2.49D)
+                            && !SpringLoadedOldManEntity.isFoldObstacleHeight(6.51D),
+                    "Fold obstacle boundaries are wrong", oldMan);
+        } finally {
+            oldMan.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void directorChanceCapsAndNbtRoundTrip(GameTestHelper helper) {
+        int chance = SpringLoadedOldManDirector.BASE_CHANCE_PERCENT;
+        check(helper, chance == 35, "Base nightly chance is not 35%", null);
+        for (int i = 0; i < 8; i++) {
+            chance = SpringLoadedOldManDirector.chanceAfterFailure(chance);
+        }
+        check(helper, chance == 75, "Failed-roll chance did not cap at 75%", null);
+        check(helper, SpringLoadedOldManDirector.chanceAfterSuccess() == 35,
+                "Successful roll did not reset chance to 35%", null);
+
+        SpringLoadedOldManDirector director = new SpringLoadedOldManDirector();
+        UUID active = UUID.randomUUID();
+        try {
+            setField(director, "activeEntityUUID", active);
+            setField(director, "realTicks", 1234L);
+            setField(director, "graceUntilTick", 49234L);
+            setField(director, "chancePercent", 65);
+            setField(director, "pendingSleepBonus", 10);
+            CompoundTag tag = director.save(new CompoundTag());
+            SpringLoadedOldManDirector copy = SpringLoadedOldManDirector.fromNbt(tag);
+            check(helper, active.equals(copy.getActiveEntityUUID())
+                            && copy.getRealTicks() == 1234L
+                            && copy.getGraceUntilTick() == 49234L
+                            && copy.getChancePercent() == 65
+                            && copy.getPendingSleepBonus() == 10,
+                    "Director ownership/timers did not survive NBT", null);
+        } catch (ReflectiveOperationException exception) {
+            helper.fail("Could not prepare director NBT test: " + exception);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void spawnViewConeAndClearanceConstants(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer();
+        player.setPos(0.0D, 64.0D, 0.0D);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        Vec3 front = new Vec3(0.0D, 64.0D, 20.0D);
+        Vec3 behind = new Vec3(0.0D, 64.0D, -20.0D);
+        check(helper, !SpringLoadedOldManSpawnRules.isOutsideView(player, front)
+                        && SpringLoadedOldManSpawnRules.isOutsideView(player, behind),
+                "The >100 degree blind-cone check is reversed", null);
+        check(helper, SpringLoadedOldManSpawnRules.MIN_SPAWN_DISTANCE == 45.0D
+                        && SpringLoadedOldManSpawnRules.MAX_SPAWN_DISTANCE == 65.0D
+                        && SpringLoadedOldManSpawnRules.REQUIRED_CLEARANCE_BLOCKS == 7
+                        && SpringLoadedOldManSpawnRules.MAX_BLOCK_LIGHT == 3,
+                "Spawn distance/light/clearance constants changed", null);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void observationCloseRangeReleasesIntoHunt(GameTestHelper helper) throws ReflectiveOperationException {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        Player player = helper.makeMockPlayer();
+        try {
+            BlockPos oldPos = helper.absolutePos(OLD_MAN_POS);
+            BlockPos playerPos = helper.absolutePos(OLD_MAN_POS.offset(0, 0, 10));
+            oldMan.setPos(oldPos.getX() + 0.5D, oldPos.getY(), oldPos.getZ() + 0.5D);
+            player.setPos(playerPos.getX() + 0.5D, playerPos.getY(), playerPos.getZ() + 0.5D);
+            oldMan.beginObservation(player);
+            setField(oldMan, "observationRelocationPending", false);
+            oldMan.setTension(99.0F);
+            Method tickObserve = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "tickObserve", ServerLevel.class, Player.class);
+            tickObserve.setAccessible(true);
+            tickObserve.invoke(oldMan, helper.getLevel(), player);
+            check(helper, oldMan.getTension() == 100.0F
+                            && oldMan.getState() == SpringLoadedOldManEntity.State.RELEASING,
+                    "16-block tension trigger did not release the stopper", oldMan);
+            setStateTick(oldMan, SpringLoadedOldManEntity.RELEASE_TICKS);
+            Method tickRelease = SpringLoadedOldManEntity.class.getDeclaredMethod("tickRelease", Player.class);
+            tickRelease.setAccessible(true);
+            tickRelease.invoke(oldMan, player);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.HUNT,
+                    "1.5-second release did not enter HUNT", oldMan);
+        } finally {
+            oldMan.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 80)
+    public static void dashWindupAndWallCollisionStun(GameTestHelper helper) throws ReflectiveOperationException {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        Player player = helper.makeMockPlayer();
+        try {
+            BlockPos oldPos = helper.absolutePos(OLD_MAN_POS);
+            BlockPos playerPos = helper.absolutePos(OLD_MAN_POS.offset(0, 0, 15));
+            oldMan.setPos(oldPos.getX() + 0.5D, oldPos.getY(), oldPos.getZ() + 0.5D);
+            player.setPos(playerPos.getX() + 0.5D, playerPos.getY(), playerPos.getZ() + 0.5D);
+            oldMan.beginHunt(player);
+            Method windup = SpringLoadedOldManEntity.class.getDeclaredMethod("beginWindup", Player.class);
+            windup.setAccessible(true);
+            windup.invoke(oldMan, player);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.WINDUP
+                            && oldMan.getDashCooldown() == SpringLoadedOldManEntity.DASH_COOLDOWN_TICKS,
+                    "Dash did not start its 12-second cooldown/windup", oldMan);
+            setStateTick(oldMan, SpringLoadedOldManEntity.WINDUP_TICKS);
+            Method tickWindup = SpringLoadedOldManEntity.class.getDeclaredMethod("tickWindup", Player.class);
+            tickWindup.setAccessible(true);
+            tickWindup.invoke(oldMan, player);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.DASH,
+                    "Windup did not transition to dash", oldMan);
+            helper.setBlock(OLD_MAN_POS.offset(0, 0, 2), Blocks.STONE);
+            helper.setBlock(OLD_MAN_POS.offset(0, 1, 2), Blocks.STONE);
+            Method tickDash = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "tickDash", ServerLevel.class, Player.class);
+            tickDash.setAccessible(true);
+            for (int i = 0; i < 12 && oldMan.getState() == SpringLoadedOldManEntity.State.DASH; i++) {
+                tickDash.invoke(oldMan, helper.getLevel(), player);
+            }
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.STUNNED,
+                    "Dash wall collision did not stun the old man", oldMan);
+            setStateTick(oldMan, SpringLoadedOldManEntity.STUN_TICKS);
+            Method tickStunned = SpringLoadedOldManEntity.class.getDeclaredMethod("tickStunned", Player.class);
+            tickStunned.setAccessible(true);
+            tickStunned.invoke(oldMan, player);
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.HUNT,
+                    "2.5-second stun did not recover into hunt", oldMan);
+        } finally {
+            oldMan.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void targetLossWaitsWithoutReleasingOwnership(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 4));
+        try {
+            SpringLoadedOldManDirector director = SpringLoadedOldManDirector.get(helper.getLevel());
+            UUID owned = oldMan.getUUID();
+            oldMan.beginHunt(player);
+            setField(oldMan, "lostTicks", SpringLoadedOldManEntity.TARGET_LOSS_TICKS - 1);
+            player.setPos(oldMan.getX() + 150.0D, oldMan.getY(), oldMan.getZ());
+            Method loss = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "tickTargetLoss", ServerLevel.class, Player.class);
+            loss.setAccessible(true);
+            loss.invoke(oldMan, helper.getLevel(), player);
+            long delay = director.getRelocationAtTick() - director.getRealTicks();
+            check(helper, director.isWaiting() && owned.equals(director.getActiveEntityUUID())
+                            && oldMan.getState() == SpringLoadedOldManEntity.State.WAITING
+                            && delay >= SpringLoadedOldManDirector.WAITING_MIN_TICKS
+                            && delay <= SpringLoadedOldManDirector.WAITING_MAX_TICKS,
+                    "Target loss reset uniqueness or used the wrong relocation delay", oldMan);
+        } finally {
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void chunkUnloadDoesNotReleaseActiveUUID(GameTestHelper helper) {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        SpringLoadedOldManDirector director = SpringLoadedOldManDirector.get(helper.getLevel());
+        UUID owned = oldMan.getUUID();
+        oldMan.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        check(helper, owned.equals(director.getActiveEntityUUID()),
+                "Chunk unload incorrectly released the unique UUID", oldMan);
+        // Explicit cleanup is intentional after directly simulating an unload.
+        director.onEntityGone(oldMan);
+        helper.succeed();
+    }
+
+    private static SpringLoadedOldManEntity spawnOldMan(GameTestHelper helper) {
+        return helper.spawnWithNoFreeWill(ModEntities.SPRING_LOADED_OLD_MAN.get(), OLD_MAN_POS);
+    }
+
+    private static ServerPlayer spawnServerPlayer(GameTestHelper helper, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "old-man-gametest"), null);
+        new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.CLIENTBOUND), player);
+        player.setInvulnerable(false);
+        player.invulnerableTime = 0;
+        player.getAbilities().invulnerable = false;
+        BlockPos absolute = helper.absolutePos(pos);
+        player.setPos(absolute.getX() + 0.5D, absolute.getY(), absolute.getZ() + 0.5D);
+        level.addNewPlayer(player);
+        return player;
+    }
+
+    private static void setStateTick(SpringLoadedOldManEntity oldMan, int value)
+            throws ReflectiveOperationException {
+        Field field = SpringLoadedOldManEntity.class.getDeclaredField("DATA_STATE_TICK");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        EntityDataAccessor<Integer> accessor = (EntityDataAccessor<Integer>) field.get(null);
+        oldMan.getEntityData().set(accessor, value);
+    }
+
+    private static void setField(Object target, String name, Object value) throws ReflectiveOperationException {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
+    private static void check(GameTestHelper helper, boolean condition, String message, Entity entity) {
+        if (!condition) {
+            if (entity == null) {
+                helper.fail(message);
+            } else {
+                helper.fail(message, entity);
+            }
+        }
+    }
+
+    private SpringLoadedOldManGameTests() {
+    }
+}

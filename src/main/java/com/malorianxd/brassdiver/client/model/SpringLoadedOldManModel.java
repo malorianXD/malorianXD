@@ -272,8 +272,8 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
                 || state == SpringLoadedOldManEntity.State.WINDUP
                 || state == SpringLoadedOldManEntity.State.STUNNED
                 || state == SpringLoadedOldManEntity.State.WAITING;
-        float walk = statue ? 0.0F : entity.getWalkAmount(partialTick);
-        float phase = entity.getWalkPhase(partialTick);
+        float walk = statue ? 0.0F : Mth.clamp(limbSwingAmount, 0.0F, 1.0F);
+        float phase = limbSwing;
         float stride = Mth.cos(phase) * walk;
         float sprint = animation.equals("sprint_tall") || animation.equals("dash_strike") ? 1.0F : 0.0F;
         float crawl = animation.equals("crawl_folded") ? 1.0F : 0.0F;

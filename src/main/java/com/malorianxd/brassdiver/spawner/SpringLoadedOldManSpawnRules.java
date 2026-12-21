@@ -14,7 +14,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 
 import javax.annotation.Nullable;
 
@@ -93,7 +92,7 @@ public final class SpringLoadedOldManSpawnRules {
             return true;
         }
         int candidateLight = level.getBrightness(LightLayer.BLOCK, pos);
-        int playerLight = level.getBrightness(LightLayer.BLOCK, player.getBlockPos());
+        int playerLight = level.getBrightness(LightLayer.BLOCK, player.blockPosition());
         return Math.abs(candidateLight - playerLight) >= 4
                 || candidateLight <= MAX_BLOCK_LIGHT && playerLight >= 8;
     }
@@ -113,9 +112,15 @@ public final class SpringLoadedOldManSpawnRules {
             double angle = Math.atan2(current.z - player.getZ(), current.x - player.getX())
                     + (random.nextDouble() - 0.5D) * 0.8D;
             double step = randomRange(random, 5.0D, 10.0D);
-            double distance = Math.max(17.0D, currentDistance - step);
+            double distance = Math.max(0.0D, currentDistance - step);
             BlockPos candidate = surfaceColumn(level, player, angle, distance);
-            if (candidate == null || horizontalDistance(player, Vec3.atCenterOf(candidate)) >= currentDistance) {
+            if (candidate == null) {
+                continue;
+            }
+            double actualStep = currentDistance - horizontalDistance(player, Vec3.atCenterOf(candidate));
+            // Heightmap/column rounding may move a candidate by a fraction;
+            // never accept a token one-block "closer" teleport near 16 blocks.
+            if (actualStep < 4.5D || actualStep > 10.5D) {
                 continue;
             }
             if (isOutsideView(player, Vec3.atCenterOf(candidate))
@@ -170,7 +175,7 @@ public final class SpringLoadedOldManSpawnRules {
             return true;
         }
         HitResult hit = level.clip(new ClipContext(eye, target, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, CollisionContext.of(player)));
+                ClipContext.Fluid.NONE, player));
         return hit.getType() == HitResult.Type.MISS
                 || hit.getLocation().distanceToSqr(target) < 0.25D;
     }
