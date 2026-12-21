@@ -196,9 +196,14 @@ public final class SpringLoadedOldManDirector extends SavedData {
 
         if (this.activeEntityUUID != null) {
             SpringLoadedOldManEntity entity = this.findLoadedEntity(level);
-            if (entity != null && (!entity.isAlive() || entity.isRemoved())) {
-                this.onEntityGone(entity);
-                return;
+            if (entity != null) {
+                Entity.RemovalReason reason = entity.getRemovalReason();
+                if (entity.isDeadOrDying() || reason == Entity.RemovalReason.KILLED
+                        || reason == Entity.RemovalReason.DISCARDED
+                        || reason == Entity.RemovalReason.CHANGED_DIMENSION) {
+                    this.onEntityGone(entity);
+                    return;
+                }
             }
             if (entity != null && this.waiting && this.realTicks >= this.relocationAtTick) {
                 this.relocateWaitingEntity(level, entity);

@@ -288,6 +288,7 @@ public final class SpringLoadedOldManGameTests {
         SpringLoadedOldManDirector director = SpringLoadedOldManDirector.get(helper.getLevel());
         UUID owned = oldMan.getUUID();
         oldMan.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        director.tick(helper.getLevel());
         check(helper, owned.equals(director.getActiveEntityUUID()),
                 "Chunk unload incorrectly released the unique UUID", oldMan);
         // Explicit cleanup is intentional after directly simulating an unload.

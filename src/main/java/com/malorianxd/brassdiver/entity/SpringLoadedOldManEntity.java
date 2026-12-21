@@ -197,8 +197,7 @@ public class SpringLoadedOldManEntity extends Monster {
             this.updatePosture(level, player);
             return;
         }
-        if (state != State.OBSERVE && state != State.RELEASING && state != State.WAITING
-                && this.tickTargetLoss(level, player)) {
+        if (state != State.WAITING && this.tickTargetLoss(level, player)) {
             this.updatePosture(level, player);
             return;
         }
