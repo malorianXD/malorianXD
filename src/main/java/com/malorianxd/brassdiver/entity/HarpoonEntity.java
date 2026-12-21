@@ -224,7 +224,6 @@ public class HarpoonEntity extends Projectile {
             BrassDiverEntity diver = (BrassDiverEntity) this.getOwner();
             diver.clearChainProjectile(this);
         }
-        this.setDeltaMovement(Vec3.ZERO);
         this.discard();
     }
 }

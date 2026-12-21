@@ -1919,7 +1919,10 @@ public class BrassDiverEntity extends Monster {
 
         @Override
         public void tick() {
-            if (this.player == null || this.diver.isStalking() || this.diver.isPostKillDespawning()) {
+            if (this.player == null) {
+                return;
+            }
+            if (this.diver.isStalking() || this.diver.isPostKillDespawning()) {
                 if (this.diver.getAttackType() == AttackType.TUNNEL_GRAB
                         && this.diver.getAttackRecoveryTick() < 0) {
                     this.diver.cancelAttack();
