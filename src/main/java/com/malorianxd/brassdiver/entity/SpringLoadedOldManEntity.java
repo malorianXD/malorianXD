@@ -23,7 +23,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.Monster;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -742,10 +742,10 @@ public class SpringLoadedOldManEntity extends Monster {
     }
 
     @Override
-    public void remove(RemovalReason reason) {
+    public void remove(Entity.RemovalReason reason) {
         if (this.level instanceof ServerLevel level && SpringLoadedOldManSpawnRules.isOverworld(level)
-                && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED
-                || reason == RemovalReason.CHANGED_DIMENSION)) {
+                && (reason == Entity.RemovalReason.KILLED || reason == Entity.RemovalReason.DISCARDED
+                || reason == Entity.RemovalReason.CHANGED_DIMENSION)) {
             // UNLOADED_TO_CHUNK and UNLOADED_WITH_PLAYER deliberately retain
             // the director UUID so an unloaded unique mob cannot be duplicated.
             SpringLoadedOldManDirector.get(level).onEntityGone(this);
