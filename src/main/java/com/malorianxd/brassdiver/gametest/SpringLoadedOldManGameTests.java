@@ -6,6 +6,7 @@ import com.malorianxd.brassdiver.registry.ModEntities;
 import com.malorianxd.brassdiver.registry.ModItems;
 import com.malorianxd.brassdiver.spawner.SpringLoadedOldManDirector;
 import com.malorianxd.brassdiver.spawner.SpringLoadedOldManSpawnRules;
+import com.malorianxd.brassdiver.util.OldManAnimationMath;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -89,6 +90,105 @@ public final class SpringLoadedOldManGameTests {
                     "Fold obstacle boundaries are wrong", oldMan);
         } finally {
             oldMan.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void oldManLegIkBendsJointsAndPlantsFeet(GameTestHelper helper) {
+        float plantedPhase = (float) (Math.PI * 0.5D);
+        float hipOffset = OldManAnimationMath.gaitHipOffset(plantedPhase, 1.0F, 0.0F);
+        OldManAnimationMath.FootTarget planted = OldManAnimationMath.gaitFoot(plantedPhase, 1.0F, 0.0F);
+        OldManAnimationMath.LegPose plantedPose = OldManAnimationMath.solveLeg(
+                OldManAnimationMath.REST_HIP_Y + hipOffset, 0.0D,
+                planted.ankleY, planted.ankleZ, planted.pitch);
+        Vec3 plantedAnkle = OldManAnimationMath.getAnkleOffset(plantedPose);
+        double plantedY = OldManAnimationMath.REST_HIP_Y + hipOffset + plantedAnkle.y;
+        double plantedZ = plantedAnkle.z;
+        double soleY = plantedY + OldManAnimationMath.FOOT_HEIGHT
+                * Math.cos(plantedPose.hip + plantedPose.knee + plantedPose.foot);
+        check(helper, planted.lift == 0.0F && Math.abs(planted.pitch) < 0.0001F
+                        && Math.abs(plantedY - planted.ankleY) < 0.002D
+                        && Math.abs(plantedZ - planted.ankleZ) < 0.002D
+                        && Math.abs(soleY - OldManAnimationMath.GROUND_Y) < 0.002D
+                        && plantedPose.knee > 0.10F,
+                "Planted gait foot missed its IK target or the ground", null);
+
+        float liftedPhase = (float) (Math.PI * 0.25D);
+        float liftedHipOffset = OldManAnimationMath.gaitHipOffset(liftedPhase, 1.0F, 0.0F);
+        OldManAnimationMath.FootTarget lifted = OldManAnimationMath.gaitFoot(liftedPhase, 1.0F, 0.0F);
+        OldManAnimationMath.FootTarget opposite = OldManAnimationMath.gaitFoot(
+                liftedPhase + (float) Math.PI, 1.0F, 0.0F);
+        OldManAnimationMath.LegPose liftedPose = OldManAnimationMath.solveLeg(
+                OldManAnimationMath.REST_HIP_Y + liftedHipOffset, 0.0D,
+                lifted.ankleY, lifted.ankleZ, lifted.pitch);
+        Vec3 liftedAnkle = OldManAnimationMath.getAnkleOffset(liftedPose);
+        check(helper, lifted.lift > 0.0F && opposite.lift == 0.0F && liftedPose.knee > 0.20F
+                        && Math.abs(OldManAnimationMath.REST_HIP_Y + liftedHipOffset + liftedAnkle.y
+                        - lifted.ankleY) < 0.002D
+                        && Math.abs(liftedAnkle.z - lifted.ankleZ) < 0.002D,
+                "Swing foot did not lift with a bent knee while the opposite foot stayed planted", null);
+
+        OldManAnimationMath.LegPose unreachable = OldManAnimationMath.solveLeg(
+                OldManAnimationMath.REST_HIP_Y, 0.0D, -100.0D, 100.0D, 0.0D);
+        Vec3 clamped = OldManAnimationMath.getAnkleOffset(unreachable);
+        check(helper, Float.isFinite(unreachable.hip) && Float.isFinite(unreachable.knee)
+                        && Float.isFinite(unreachable.foot)
+                        && clamped.lengthSqr() <= 42.01D * 42.01D
+                        && OldManAnimationMath.smoothStep(0.0F, 1.0F, 0.5F) == 0.5F,
+                "Unreachable IK target produced NaN or overextended the leg", null);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
+    public static void oldManAnimationStatesExposeDistinctProgress(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        SpringLoadedOldManEntity oldMan = spawnOldMan(helper);
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 4));
+        try {
+            oldMan.beginRelease();
+            setStateTick(oldMan, SpringLoadedOldManEntity.RELEASE_TICKS / 2);
+            check(helper, oldMan.getAnimationName().equals("windup_charge")
+                            && oldMan.getStateProgress(0.0F) == 0.5F,
+                    "Release animation progress is not normalized", oldMan);
+
+            Method setState = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "setState", SpringLoadedOldManEntity.State.class);
+            setState.setAccessible(true);
+            setState.invoke(oldMan, SpringLoadedOldManEntity.State.DASH);
+            setStateTick(oldMan, SpringLoadedOldManEntity.DASH_TICKS / 2);
+            check(helper, oldMan.getAnimationName().equals("dash_strike")
+                            && oldMan.getStateProgress(0.0F) == 0.5F,
+                    "Dash needs its own normalized strike progress", oldMan);
+
+            Method beginLeap = SpringLoadedOldManEntity.class.getDeclaredMethod("beginLeap", Player.class);
+            beginLeap.setAccessible(true);
+            beginLeap.invoke(oldMan, player);
+            setStateTick(oldMan, 17);
+            check(helper, oldMan.getAnimationName().equals("leap_strike")
+                            && oldMan.getStateProgress(0.0F) == 0.5F,
+                    "Leap must not reuse the dash animation/progress", oldMan);
+
+            oldMan.beginStun();
+            setStateTick(oldMan, SpringLoadedOldManEntity.STUN_TICKS / 2);
+            check(helper, oldMan.getAnimationName().equals("stunned")
+                            && oldMan.getStateProgress(0.0F) == 0.5F,
+                    "Stun recovery progress is not normalized", oldMan);
+
+            oldMan.beginHunt(player);
+            oldMan.setDeltaMovement(Vec3.ZERO);
+            check(helper, oldMan.getAnimationName().equals("walk_tall"),
+                    "Stationary hunt lost its walk hook", oldMan);
+            oldMan.setDeltaMovement(new Vec3(0.30D, 0.0D, 0.0D));
+            check(helper, oldMan.getAnimationName().equals("sprint_tall"),
+                    "Moving hunt lost its sprint hook", oldMan);
+            setFloatData(oldMan, "DATA_FOLD", 1.0F);
+            check(helper, oldMan.getAnimationName().equals("crawl_folded"),
+                    "Folded hunt lost its crawl hook", oldMan);
+        } finally {
+            oldMan.setNoGravity(false);
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
         }
         helper.succeed();
     }

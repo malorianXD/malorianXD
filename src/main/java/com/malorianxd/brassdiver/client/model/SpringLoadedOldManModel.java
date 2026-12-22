@@ -2,6 +2,7 @@ package com.malorianxd.brassdiver.client.model;
 
 import com.malorianxd.brassdiver.BrassDiverMod;
 import com.malorianxd.brassdiver.entity.SpringLoadedOldManEntity;
+import com.malorianxd.brassdiver.util.OldManAnimationMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
@@ -39,9 +40,9 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
     private static final int STEEL_V = 192;
     private static final int GLOW_U = 128;
     private static final int GLOW_V = 192;
-    private static final float GROUND_Y = 24.0F;
+    private static final float GROUND_Y = OldManAnimationMath.GROUND_Y;
     private static final float REST_HEIGHT = 104.0F;
-    private static final float HIP_Y = -22.0F;
+    private static final float HIP_Y = OldManAnimationMath.REST_HIP_Y;
     private static final float DEG_TO_RAD = (float) Math.PI / 180.0F;
 
     protected final ModelPart root;
@@ -68,6 +69,21 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
     private final List<ModelPart> fingerBases = new ArrayList<>();
     private final List<ModelPart> fingerMiddles = new ArrayList<>();
     private final List<ModelPart> fingerTips = new ArrayList<>();
+    private final List<ModelPart> toes = new ArrayList<>();
+    private final ModelPart spineSpring;
+    private final ModelPart neckSpring;
+    private final ModelPart leftArmSpring;
+    private final ModelPart rightArmSpring;
+    private final ModelPart leftElbowSpring;
+    private final ModelPart rightElbowSpring;
+    private final ModelPart leftLegSpring;
+    private final ModelPart rightLegSpring;
+    private final ModelPart leftKneeSpring;
+    private final ModelPart rightKneeSpring;
+    private float keyAngle;
+    private float leftGearAngle;
+    private float rightGearAngle;
+    private float lastMechanismAge = Float.NaN;
 
     public SpringLoadedOldManModel(ModelPart root) {
         this.root = root;
@@ -92,6 +108,24 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         collectSprings(root);
         collectFingers(this.leftClaw);
         collectFingers(this.rightClaw);
+        collectToes(this.leftFoot);
+        collectToes(this.rightFoot);
+        this.spineSpring = this.body.getChild("spine_spring");
+        this.neckSpring = this.body.getChild("neck_spring");
+        this.leftArmSpring = this.leftArm.getChild("spring");
+        this.rightArmSpring = this.rightArm.getChild("spring");
+        this.leftElbowSpring = this.leftElbow.getChild("spring");
+        this.rightElbowSpring = this.rightElbow.getChild("spring");
+        this.leftLegSpring = this.leftLeg.getChild("spring");
+        this.rightLegSpring = this.rightLeg.getChild("spring");
+        this.leftKneeSpring = this.leftKnee.getChild("spring");
+        this.rightKneeSpring = this.rightKnee.getChild("spring");
+    }
+
+    private void collectToes(ModelPart foot) {
+        for (int i = 0; i < 3; i++) {
+            this.toes.add(foot.getChild("toe_" + i));
+        }
     }
 
     private void collectSprings(ModelPart part) {
@@ -380,142 +414,531 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
 
         SpringLoadedOldManEntity.State state = entity.getState();
         String animation = entity.getAnimationName();
-        boolean statue = state == SpringLoadedOldManEntity.State.OBSERVE
-                || state == SpringLoadedOldManEntity.State.RELEASING
-                || state == SpringLoadedOldManEntity.State.WINDUP
-                || state == SpringLoadedOldManEntity.State.STUNNED
-                || state == SpringLoadedOldManEntity.State.WAITING;
-        float walk = statue ? 0.0F : Mth.clamp(limbSwingAmount, 0.0F, 1.0F);
-        float stride = Mth.cos(limbSwing) * walk;
-        float sprint = animation.equals("sprint_tall") || animation.equals("dash_strike") ? 1.0F : 0.0F;
-        float crawl = animation.equals("crawl_folded") ? 1.0F : 0.0F;
+        float progress = entity.getStateProgress(partialTick);
+        float attack = Mth.clamp(entity.getAttackAnim(partialTick), 0.0F, 1.0F);
+        boolean hunting = state == SpringLoadedOldManEntity.State.HUNT;
+        float walk = hunting ? Mth.clamp(limbSwingAmount * 1.8F, 0.0F, 1.0F) : 0.0F;
+        float sprint = hunting && animation.equals("sprint_tall") ? 1.0F : 0.0F;
+        float crawl = hunting ? fold : 0.0F;
+        float phase = limbSwing;
+        float rightPhase = phase + (float) Math.PI;
+        float stride = Mth.sin(phase) * walk;
         float idle = state == SpringLoadedOldManEntity.State.OBSERVE
                 ? Mth.sin(ageInTicks * 0.08F) * 0.025F : 0.0F;
+        float hipOffset = hunting ? OldManAnimationMath.gaitHipOffset(phase, walk, sprint) : 0.0F;
+        float observeBob = state == SpringLoadedOldManEntity.State.OBSERVE
+                || state == SpringLoadedOldManEntity.State.WAITING
+                ? Mth.sin(ageInTicks * 0.06F) * 0.18F : 0.0F;
+        float hipY = HIP_Y + 6.0F * fold + 8.0F * crouch + hipOffset + observeBob;
 
-        // A permanent forward hunch is part of the silhouette, including idle.
-        this.body.y = HIP_Y + 6.0F * fold + 8.0F * crouch;
+        // The hips, torso and both leg roots share the same bob. IK then keeps
+        // the stance sole on the ground instead of sliding the whole model.
+        this.body.y = hipY;
+        this.leftLeg.y = hipY;
+        this.rightLeg.y = hipY;
         this.body.z = -1.8F - 1.5F * fold;
-        this.body.xRot = 0.20F + idle + 0.78F * fold + 0.28F * crouch + 0.10F * sprint;
-        this.body.zRot = stride * 0.025F * (1.0F - fold);
-        this.head.yRot = netHeadYaw * DEG_TO_RAD * 0.55F;
-        this.head.xRot = -0.10F - this.body.xRot * 0.30F + headPitch * DEG_TO_RAD * 0.35F;
-        this.head.zRot = -0.04F + idle * 0.5F;
+        this.body.xRot = 0.20F + idle + 0.78F * fold + 0.28F * crouch + 0.10F * sprint * walk;
+        this.body.yRot = -stride * 0.035F * (1.0F - fold);
+        this.body.zRot = stride * 0.045F * (1.0F - fold) + idle * 0.5F;
+        this.head.yRot = netHeadYaw * DEG_TO_RAD * 0.65F;
+        this.head.xRot = -0.10F - this.body.xRot * 0.45F + headPitch * DEG_TO_RAD * 0.35F;
+        this.head.zRot = -0.04F - this.body.zRot * 0.65F + idle;
 
-        this.leftLeg.xRot = stride * (0.42F + sprint * 0.20F) - 0.10F - 0.68F * fold - 0.38F * crouch;
-        this.rightLeg.xRot = -stride * (0.42F + sprint * 0.20F) - 0.10F - 0.68F * fold - 0.38F * crouch;
-        this.leftKnee.xRot = 0.16F + Math.max(0.0F, -stride) * 0.50F + 1.05F * fold + 0.75F * crouch;
-        this.rightKnee.xRot = 0.16F + Math.max(0.0F, stride) * 0.50F + 1.05F * fold + 0.75F * crouch;
-        this.leftFoot.xRot = -(this.leftLeg.xRot + this.leftKnee.xRot) * 0.85F;
-        this.rightFoot.xRot = -(this.rightLeg.xRot + this.rightKnee.xRot) * 0.85F;
+        float restHip = -0.10F - 0.68F * fold - 0.38F * crouch;
+        float restKnee = 0.16F + 1.05F * fold + 0.75F * crouch;
+        this.leftLeg.xRot = restHip;
+        this.rightLeg.xRot = restHip;
+        this.leftKnee.xRot = restKnee;
+        this.rightKnee.xRot = restKnee;
+        this.leftFoot.xRot = -(restHip + restKnee) * 0.90F;
+        this.rightFoot.xRot = -(restHip + restKnee) * 0.90F;
+        this.leftLeg.zRot = -0.025F * walk;
+        this.rightLeg.zRot = 0.025F * walk;
 
-        this.leftArm.xRot = 0.08F - stride * 0.30F - 0.22F * fold - 0.48F * crouch;
-        this.rightArm.xRot = 0.08F + stride * 0.30F - 0.22F * fold - 0.48F * crouch;
-        this.leftArm.zRot = -0.12F - 0.18F * fold;
-        this.rightArm.zRot = 0.12F + 0.18F * fold;
-        this.leftElbow.xRot = -0.20F - 0.55F * fold - 0.35F * crouch;
-        this.rightElbow.xRot = -0.20F - 0.55F * fold - 0.35F * crouch;
-        this.leftClaw.xRot = 0.12F + crawl * 0.25F;
-        this.rightClaw.xRot = 0.12F + crawl * 0.25F;
-        // Turn the palms toward the thighs. The finger row then runs front-to-
-        // back and the existing negative X curls point inward, not outward.
+        this.leftArm.xRot = 0.08F - stride * 0.38F - 0.22F * fold - 0.48F * crouch;
+        this.rightArm.xRot = 0.08F + stride * 0.38F - 0.22F * fold - 0.48F * crouch;
+        this.leftArm.zRot = -0.12F - 0.18F * fold - 0.04F * walk;
+        this.rightArm.zRot = 0.12F + 0.18F * fold + 0.04F * walk;
+        this.leftElbow.xRot = -0.20F - 0.55F * fold - 0.35F * crouch
+                - Math.max(0.0F, stride) * 0.35F * walk;
+        this.rightElbow.xRot = -0.20F - 0.55F * fold - 0.35F * crouch
+                - Math.max(0.0F, -stride) * 0.35F * walk;
+        this.leftClaw.xRot = 0.12F + 0.25F * crawl;
+        this.rightClaw.xRot = 0.12F + 0.25F * crawl;
+        this.leftClaw.zRot = stride * 0.08F;
+        this.rightClaw.zRot = -stride * 0.08F;
+        // Palms stay toward the thighs; all attack curls inherit this orientation.
         this.leftClaw.yRot = (float) (Math.PI * 0.5D);
         this.rightClaw.yRot = (float) (-Math.PI * 0.5D);
 
-        if (state == SpringLoadedOldManEntity.State.DASH
-                || state == SpringLoadedOldManEntity.State.LEAP) {
-            this.body.xRot += 0.30F;
-            this.leftArm.xRot = -1.25F;
-            this.rightArm.xRot = -1.25F;
-            this.leftElbow.xRot = -0.10F;
-            this.rightElbow.xRot = -0.10F;
-            this.leftClaw.xRot = -0.45F;
-            this.rightClaw.xRot = -0.45F;
-        } else if (state == SpringLoadedOldManEntity.State.STUNNED) {
-            float progress = entity.getStateProgress(partialTick);
-            this.root.x = Mth.sin(ageInTicks * 2.4F) * 0.8F * (1.0F - progress);
-            this.body.zRot += Mth.sin(ageInTicks * 1.9F) * 0.12F * (1.0F - progress);
-            this.head.xRot += 0.45F;
-            this.leftArm.zRot -= 0.35F;
-            this.rightArm.zRot += 0.35F;
+        if (walk > 0.0001F && fold < 0.999F) {
+            OldManAnimationMath.FootTarget leftTarget = OldManAnimationMath.gaitFoot(phase, walk, sprint);
+            OldManAnimationMath.FootTarget rightTarget = OldManAnimationMath.gaitFoot(rightPhase, walk, sprint);
+            OldManAnimationMath.LegPose leftPose = OldManAnimationMath.solveLeg(hipY, 0.0D,
+                    leftTarget.ankleY, leftTarget.ankleZ, leftTarget.pitch);
+            OldManAnimationMath.LegPose rightPose = OldManAnimationMath.solveLeg(hipY, 0.0D,
+                    rightTarget.ankleY, rightTarget.ankleZ, rightTarget.pitch);
+            float ikWeight = walk * (1.0F - fold);
+            applyLegPose(this.leftLeg, this.leftKnee, this.leftFoot, leftPose, ikWeight);
+            applyLegPose(this.rightLeg, this.rightKnee, this.rightFoot, rightPose, ikWeight);
         }
 
-        float clawCurl = state == SpringLoadedOldManEntity.State.DASH
-                || state == SpringLoadedOldManEntity.State.LEAP ? -0.30F
-                : state == SpringLoadedOldManEntity.State.STUNNED ? 0.75F : 0.12F + crawl * 0.25F;
+        if (crawl > 0.0001F) {
+            float crawlStride = Mth.sin(phase) * walk;
+            float leftHip = -0.68F + crawlStride * 0.38F * walk;
+            float rightHip = -0.68F - crawlStride * 0.38F * walk;
+            float leftKnee = 1.15F + Math.max(0.0F, -crawlStride) * 0.65F * walk;
+            float rightKnee = 1.15F + Math.max(0.0F, crawlStride) * 0.65F * walk;
+            applyLegPose(this.leftLeg, this.leftKnee, this.leftFoot,
+                    new OldManAnimationMath.LegPose(leftHip, leftKnee, -(leftHip + leftKnee) * 0.90F), crawl);
+            applyLegPose(this.rightLeg, this.rightKnee, this.rightFoot,
+                    new OldManAnimationMath.LegPose(rightHip, rightKnee, -(rightHip + rightKnee) * 0.90F), crawl);
+            this.leftLeg.zRot = Mth.lerp(crawl, this.leftLeg.zRot, -0.10F);
+            this.rightLeg.zRot = Mth.lerp(crawl, this.rightLeg.zRot, 0.10F);
+            this.leftArm.xRot = Mth.lerp(crawl, this.leftArm.xRot, -0.20F - crawlStride * 0.55F * walk);
+            this.rightArm.xRot = Mth.lerp(crawl, this.rightArm.xRot, -0.20F + crawlStride * 0.55F * walk);
+            this.leftElbow.xRot = Mth.lerp(crawl, this.leftElbow.xRot,
+                    -0.75F - Math.max(0.0F, crawlStride) * 0.45F * walk);
+            this.rightElbow.xRot = Mth.lerp(crawl, this.rightElbow.xRot,
+                    -0.75F - Math.max(0.0F, -crawlStride) * 0.45F * walk);
+            this.leftClaw.xRot = Mth.lerp(crawl, this.leftClaw.xRot, 0.30F + crawlStride * 0.20F);
+            this.rightClaw.xRot = Mth.lerp(crawl, this.rightClaw.xRot, 0.30F - crawlStride * 0.20F);
+        }
+
+        switch (state) {
+            case OBSERVE, WAITING -> applyObservationIdle(ageInTicks);
+            case RELEASING -> applyRelease(progress, ageInTicks);
+            case WINDUP -> applyWindup(progress, ageInTicks, hipY);
+            case DASH -> applyDash(progress, hipY);
+            case LEAP -> applyLeap(progress);
+            case STUNNED -> applyStunned(progress, ageInTicks);
+            case HUNT -> {
+                // Locomotion and the ordinary claw overlay below own this state.
+            }
+        }
+        if (hunting && attack > 0.0001F) {
+            applyClawAttack(attack);
+        }
+
+        float hurt = entity.hurtTime > 0 ? Mth.clamp(entity.hurtTime / 10.0F, 0.0F, 1.0F) : 0.0F;
+        float death = Mth.clamp(entity.deathTime / 20.0F, 0.0F, 1.0F);
+        applyHurtAndDeath(hurt, death, ageInTicks);
+        applyToes(state, ageInTicks, phase, walk, fold, progress, hurt, death);
+        applyFingers(state, ageInTicks, phase, walk, fold, attack, progress, hurt, death);
+        applySprings(state, ageInTicks, phase, walk, fold, crouch, progress, death);
+        advanceMechanisms(state, ageInTicks, walk, progress, death);
+    }
+
+    private void applyObservationIdle(float age) {
+        this.body.zRot += Mth.sin(age * 0.04F) * 0.025F;
+        this.head.yRot += Mth.sin(age * 0.035F) * 0.08F;
+        this.head.zRot += Mth.sin(age * 0.05F) * 0.025F;
+        this.leftElbow.xRot += Mth.sin(age * 0.07F) * 0.035F;
+        this.rightElbow.xRot -= Mth.sin(age * 0.07F) * 0.035F;
+    }
+
+    private void applyRelease(float progress, float age) {
+        float charge = Mth.sin(progress * (float) Math.PI);
+        float shudder = Mth.sin(age * 2.3F) * 0.035F * charge;
+        this.body.xRot += 0.16F * charge + shudder;
+        this.body.zRot += shudder;
+        this.head.xRot -= 0.12F * charge;
+        this.leftArm.xRot = Mth.lerp(charge, this.leftArm.xRot, 0.72F);
+        this.rightArm.xRot = Mth.lerp(charge, this.rightArm.xRot, 0.72F);
+        this.leftArm.zRot = Mth.lerp(charge, this.leftArm.zRot, -0.30F);
+        this.rightArm.zRot = Mth.lerp(charge, this.rightArm.zRot, 0.30F);
+        this.leftElbow.xRot = Mth.lerp(charge, this.leftElbow.xRot, -1.05F);
+        this.rightElbow.xRot = Mth.lerp(charge, this.rightElbow.xRot, -1.05F);
+        this.leftClaw.xRot = Mth.lerp(charge, this.leftClaw.xRot, -0.25F);
+        this.rightClaw.xRot = Mth.lerp(charge, this.rightClaw.xRot, -0.25F);
+    }
+
+    private void applyWindup(float progress, float age, float hipY) {
+        float ease = OldManAnimationMath.smoothStep(0.0F, 1.0F, progress);
+        float tremble = Mth.sin(age * 2.2F) * 0.025F * ease * ease;
+        this.body.xRot = Mth.lerp(ease, this.body.xRot, 0.72F) + tremble;
+        this.body.zRot += tremble;
+        this.head.xRot = Mth.lerp(ease, this.head.xRot, -0.16F);
+        this.head.zRot -= tremble;
+        this.leftArm.xRot = Mth.lerp(ease, this.leftArm.xRot, 0.95F);
+        this.rightArm.xRot = Mth.lerp(ease, this.rightArm.xRot, 0.95F);
+        this.leftArm.zRot = Mth.lerp(ease, this.leftArm.zRot, -0.42F);
+        this.rightArm.zRot = Mth.lerp(ease, this.rightArm.zRot, 0.42F);
+        this.leftElbow.xRot = Mth.lerp(ease, this.leftElbow.xRot, -1.25F);
+        this.rightElbow.xRot = Mth.lerp(ease, this.rightElbow.xRot, -1.25F);
+        this.leftClaw.xRot = Mth.lerp(ease, this.leftClaw.xRot, -0.55F);
+        this.rightClaw.xRot = Mth.lerp(ease, this.rightClaw.xRot, -0.55F);
+        OldManAnimationMath.LegPose left = OldManAnimationMath.solveLeg(hipY, 0.0D, 20.0D, -5.0D, 0.0D);
+        OldManAnimationMath.LegPose right = OldManAnimationMath.solveLeg(hipY, 0.0D, 20.0D, 5.0D, 0.0D);
+        applyLegPose(this.leftLeg, this.leftKnee, this.leftFoot, left, ease);
+        applyLegPose(this.rightLeg, this.rightKnee, this.rightFoot, right, ease);
+        this.leftLeg.zRot = Mth.lerp(ease, this.leftLeg.zRot, -0.12F);
+        this.rightLeg.zRot = Mth.lerp(ease, this.rightLeg.zRot, 0.12F);
+    }
+
+    private void applyDash(float progress, float hipY) {
+        float extend = OldManAnimationMath.smoothStep(0.04F, 0.34F, progress);
+        float recover = OldManAnimationMath.smoothStep(0.78F, 1.0F, progress);
+        OldManAnimationMath.LegPose left = lerpPose(
+                OldManAnimationMath.solveLeg(hipY, 0.0D, 20.0D, -5.0D, 0.0D),
+                new OldManAnimationMath.LegPose(-0.95F, 0.38F, 0.69F), extend);
+        OldManAnimationMath.LegPose right = lerpPose(
+                OldManAnimationMath.solveLeg(hipY, 0.0D, 20.0D, 5.0D, 0.0D),
+                new OldManAnimationMath.LegPose(0.78F, 1.05F, -2.01F), extend);
+        OldManAnimationMath.LegPose rest = new OldManAnimationMath.LegPose(-0.10F, 0.16F, -0.06F);
+        applyLegPose(this.leftLeg, this.leftKnee, this.leftFoot, lerpPose(left, rest, recover), 1.0F);
+        applyLegPose(this.rightLeg, this.rightKnee, this.rightFoot, lerpPose(right, rest, recover), 1.0F);
+
+        this.body.xRot = Mth.lerp(extend, 0.72F, 0.60F);
+        this.body.xRot = Mth.lerp(recover, this.body.xRot, 0.24F);
+        this.body.yRot = -Mth.sin(progress * (float) Math.PI) * 0.08F;
+        this.head.xRot = Mth.lerp(extend, -0.16F, -0.30F);
+        this.leftArm.xRot = Mth.lerp(recover, Mth.lerp(extend, 0.95F, -1.30F), 0.08F);
+        this.rightArm.xRot = Mth.lerp(recover, Mth.lerp(extend, 0.95F, -1.55F), 0.08F);
+        this.leftArm.zRot = Mth.lerp(recover, Mth.lerp(extend, -0.42F, -0.10F), -0.12F);
+        this.rightArm.zRot = Mth.lerp(recover, Mth.lerp(extend, 0.42F, 0.10F), 0.12F);
+        this.leftElbow.xRot = Mth.lerp(recover, Mth.lerp(extend, -1.25F, -0.18F), -0.20F);
+        this.rightElbow.xRot = Mth.lerp(recover, Mth.lerp(extend, -1.25F, -0.06F), -0.20F);
+        this.leftClaw.xRot = Mth.lerp(recover, Mth.lerp(extend, -0.55F, -0.38F), 0.12F);
+        this.rightClaw.xRot = Mth.lerp(recover, Mth.lerp(extend, -0.55F, -0.38F), 0.12F);
+    }
+
+    private void applyLeap(float progress) {
+        float weight = OldManAnimationMath.smoothStep(0.0F, 0.12F, progress)
+                * (1.0F - OldManAnimationMath.smoothStep(0.82F, 1.0F, progress));
+        float tuck = Mth.sin(progress * (float) Math.PI);
+        float launch = OldManAnimationMath.smoothStep(0.0F, 0.16F, progress)
+                * (1.0F - OldManAnimationMath.smoothStep(0.20F, 0.38F, progress));
+        float strike = OldManAnimationMath.smoothStep(0.34F, 0.48F, progress)
+                * (1.0F - OldManAnimationMath.smoothStep(0.62F, 0.78F, progress));
+        this.body.xRot = Mth.lerp(weight, this.body.xRot, 0.20F + 0.38F * tuck + 0.16F * launch);
+        this.body.zRot += 0.06F * strike * weight;
+        this.head.xRot = Mth.lerp(weight, this.head.xRot, -0.12F - 0.20F * strike);
+
+        float leftHip = -0.10F - 0.72F * tuck + 0.18F * launch;
+        float rightHip = -0.10F - 0.58F * tuck + 0.18F * launch;
+        float leftKnee = 0.16F + 1.12F * tuck + 0.55F * launch;
+        float rightKnee = 0.16F + 0.95F * tuck + 0.55F * launch;
+        applyLegPose(this.leftLeg, this.leftKnee, this.leftFoot,
+                new OldManAnimationMath.LegPose(leftHip, leftKnee,
+                        -(leftHip + leftKnee) - 0.22F * tuck + 0.12F * launch), weight);
+        applyLegPose(this.rightLeg, this.rightKnee, this.rightFoot,
+                new OldManAnimationMath.LegPose(rightHip, rightKnee,
+                        -(rightHip + rightKnee) - 0.22F * tuck + 0.12F * launch), weight);
+
+        this.leftArm.xRot = Mth.lerp(weight, this.leftArm.xRot,
+                -0.15F - 0.55F * tuck - 0.50F * strike + 0.35F * launch);
+        this.rightArm.xRot = Mth.lerp(weight, this.rightArm.xRot,
+                -0.15F - 0.75F * tuck - 0.90F * strike + 0.35F * launch);
+        this.leftArm.zRot = Mth.lerp(weight, this.leftArm.zRot, -0.12F - 0.18F * tuck);
+        this.rightArm.zRot = Mth.lerp(weight, this.rightArm.zRot, 0.12F + 0.18F * tuck);
+        this.leftElbow.xRot = Mth.lerp(weight, this.leftElbow.xRot,
+                -0.20F - 0.75F * tuck + 0.55F * strike);
+        this.rightElbow.xRot = Mth.lerp(weight, this.rightElbow.xRot,
+                -0.20F - 0.90F * tuck + 0.75F * strike);
+        this.leftClaw.xRot = Mth.lerp(weight, this.leftClaw.xRot, -0.10F - 0.35F * strike + 0.15F * tuck);
+        this.rightClaw.xRot = Mth.lerp(weight, this.rightClaw.xRot, -0.10F - 0.35F * strike + 0.15F * tuck);
+    }
+
+    private void applyStunned(float progress, float age) {
+        float weight = 1.0F - OldManAnimationMath.smoothStep(0.68F, 1.0F, progress);
+        float decay = 1.0F - progress;
+        float wobble = Mth.sin(age * 1.9F) * decay;
+        this.root.x = Mth.sin(age * 2.4F) * 0.8F * decay;
+        this.root.z = Mth.sin(age * 1.7F) * 0.25F * decay;
+        this.body.xRot = Mth.lerp(weight, this.body.xRot, 0.68F + 0.08F * wobble);
+        this.body.yRot = Mth.lerp(weight, this.body.yRot, Mth.sin(age * 1.3F) * 0.10F * decay);
+        this.body.zRot = Mth.lerp(weight, this.body.zRot, 0.16F * wobble);
+        this.head.xRot = Mth.lerp(weight, this.head.xRot, 0.42F + 0.08F * wobble);
+        this.head.zRot = Mth.lerp(weight, this.head.zRot, 0.14F + 0.05F * wobble);
+
+        float leftHip = -0.38F;
+        float rightHip = 0.20F;
+        float leftKnee = 0.88F + 0.08F * wobble;
+        float rightKnee = 0.38F - 0.06F * wobble;
+        applyLegPose(this.leftLeg, this.leftKnee, this.leftFoot,
+                new OldManAnimationMath.LegPose(leftHip, leftKnee, -(leftHip + leftKnee) * 0.90F), weight);
+        applyLegPose(this.rightLeg, this.rightKnee, this.rightFoot,
+                new OldManAnimationMath.LegPose(rightHip, rightKnee, -(rightHip + rightKnee) * 0.90F), weight);
+        this.leftArm.xRot = Mth.lerp(weight, this.leftArm.xRot, 0.32F + 0.12F * wobble);
+        this.rightArm.xRot = Mth.lerp(weight, this.rightArm.xRot, -0.18F - 0.12F * wobble);
+        this.leftArm.zRot = Mth.lerp(weight, this.leftArm.zRot, -0.48F);
+        this.rightArm.zRot = Mth.lerp(weight, this.rightArm.zRot, 0.55F);
+        this.leftElbow.xRot = Mth.lerp(weight, this.leftElbow.xRot, -0.62F + 0.12F * wobble);
+        this.rightElbow.xRot = Mth.lerp(weight, this.rightElbow.xRot, -0.42F - 0.12F * wobble);
+        this.leftClaw.xRot = Mth.lerp(weight, this.leftClaw.xRot, 0.35F);
+        this.rightClaw.xRot = Mth.lerp(weight, this.rightClaw.xRot, 0.35F);
+    }
+
+    private void applyClawAttack(float attack) {
+        float wind = OldManAnimationMath.smoothStep(0.0F, 0.28F, attack)
+                * (1.0F - OldManAnimationMath.smoothStep(0.70F, 1.0F, attack));
+        float rightStrike = Mth.sin(attack * (float) Math.PI);
+        float leftAttack = Mth.clamp(attack * 1.15F - 0.10F, 0.0F, 1.0F);
+        float leftStrike = Mth.sin(leftAttack * (float) Math.PI);
+        this.body.yRot -= 0.18F * rightStrike + 0.08F * leftStrike;
+        this.body.xRot += 0.12F * rightStrike;
+        this.body.zRot += 0.06F * (rightStrike - leftStrike);
+        this.head.yRot -= 0.10F * rightStrike;
+        this.rightArm.xRot += 0.55F * wind - 1.65F * rightStrike;
+        this.rightArm.zRot = Mth.lerp(rightStrike, this.rightArm.zRot, 0.20F);
+        this.rightElbow.xRot += -0.80F * wind + 0.70F * rightStrike;
+        this.rightClaw.xRot -= 0.40F * rightStrike;
+        this.leftArm.xRot += 0.25F * wind - 0.85F * leftStrike;
+        this.leftElbow.xRot += -0.45F * wind + 0.35F * leftStrike;
+        this.leftClaw.xRot -= 0.25F * leftStrike;
+    }
+
+    private void applyHurtAndDeath(float hurt, float death, float age) {
+        if (hurt > 0.0F && death <= 0.0F) {
+            float shake = Mth.sin(age * 2.1F) * hurt;
+            this.body.xRot += 0.08F * hurt;
+            this.body.zRot += 0.09F * shake;
+            this.head.xRot += 0.18F * hurt;
+            this.leftElbow.xRot -= 0.18F * hurt;
+            this.rightElbow.xRot -= 0.18F * hurt;
+        }
+        if (death > 0.0F) {
+            this.body.xRot += 0.70F * death;
+            this.body.zRot += 0.18F * death;
+            this.head.xRot += 0.50F * death;
+            this.leftArm.zRot -= 0.35F * death;
+            this.rightArm.zRot += 0.35F * death;
+            this.leftElbow.xRot -= 0.35F * death;
+            this.rightElbow.xRot -= 0.35F * death;
+            this.leftLeg.xRot -= 0.25F * death;
+            this.rightLeg.xRot -= 0.25F * death;
+            this.leftKnee.xRot += 0.75F * death;
+            this.rightKnee.xRot += 0.75F * death;
+            this.leftFoot.xRot -= 0.50F * death;
+            this.rightFoot.xRot -= 0.50F * death;
+        }
+    }
+
+    private void applyToes(SpringLoadedOldManEntity.State state, float age, float phase, float walk,
+                           float fold, float progress, float hurt, float death) {
+        for (int i = 0; i < this.toes.size(); i++) {
+            float localPhase = phase + (i < 3 ? 0.0F : (float) Math.PI);
+            float swing = Math.max(0.0F, Mth.cos(localPhase)) * walk * (1.0F - fold);
+            float toeOff = Math.max(0.0F, -Mth.cos(localPhase)) * walk * (1.0F - fold);
+            float rotation = -0.42F * toeOff + 0.10F * swing + 0.28F * fold;
+            if (state == SpringLoadedOldManEntity.State.DASH) {
+                rotation = 0.28F;
+            } else if (state == SpringLoadedOldManEntity.State.LEAP) {
+                rotation = 0.35F * Mth.sin(progress * (float) Math.PI);
+            } else if (state == SpringLoadedOldManEntity.State.STUNNED) {
+                rotation = 0.12F * Mth.sin(age * 1.7F + i) * (1.0F - progress);
+            }
+            rotation += 0.18F * hurt * (i % 2 == 0 ? 1.0F : -1.0F) + 0.15F * death;
+            ModelPart toe = this.toes.get(i);
+            toe.xRot = rotation;
+            toe.zRot = (i % 3 - 1) * 0.025F * walk;
+        }
+    }
+
+    private void applyFingers(SpringLoadedOldManEntity.State state, float age, float phase, float walk,
+                              float fold, float attack, float progress, float hurt, float death) {
         for (int i = 0; i < this.fingerBases.size(); i++) {
-            this.fingerBases.get(i).xRot = -0.10F - clawCurl * 0.20F;
-            this.fingerBases.get(i).zRot = (i % 3 - 1) * 0.12F;
-            this.fingerMiddles.get(i).xRot = -0.28F - clawCurl * 0.35F;
-            this.fingerTips.get(i).xRot = -0.48F - clawCurl * 0.50F;
+            boolean left = i < 3;
+            int finger = i % 3;
+            float sidePhase = phase + (left ? 0.0F : (float) Math.PI);
+            float open = 0.0F;
+            float clench = 0.0F;
+            float curl = 0.12F + 0.25F * fold;
+            float twitch = 0.025F * Mth.sin(age * 0.07F + i * 0.9F);
+            switch (state) {
+                case OBSERVE, WAITING -> curl += 0.035F * Mth.sin(age * 0.06F + i);
+                case RELEASING -> {
+                    open = 0.35F * Mth.sin(progress * (float) Math.PI);
+                    clench = 0.70F * OldManAnimationMath.smoothStep(0.55F, 1.0F, progress);
+                }
+                case WINDUP -> {
+                    open = 0.75F * OldManAnimationMath.smoothStep(0.0F, 1.0F, progress);
+                    twitch += 0.04F * progress * Mth.sin(age * 2.2F + i);
+                }
+                case DASH -> {
+                    open = 0.75F * (1.0F - OldManAnimationMath.smoothStep(0.18F, 0.42F, progress));
+                    clench = 0.95F * OldManAnimationMath.smoothStep(0.28F, 0.48F, progress)
+                            * (1.0F - OldManAnimationMath.smoothStep(0.78F, 1.0F, progress));
+                }
+                case LEAP -> {
+                    open = 0.65F * (1.0F - OldManAnimationMath.smoothStep(0.30F, 0.44F, progress));
+                    clench = OldManAnimationMath.smoothStep(0.40F, 0.50F, progress)
+                            * (1.0F - OldManAnimationMath.smoothStep(0.62F, 0.76F, progress));
+                }
+                case STUNNED -> {
+                    curl = 0.38F;
+                    open = 0.20F * (1.0F - progress);
+                    twitch += 0.18F * (1.0F - progress) * Mth.sin(age * 1.8F + i * 1.3F);
+                }
+                case HUNT -> {
+                    float sideAttack = left ? Mth.clamp(attack * 1.15F - 0.10F, 0.0F, 1.0F) : attack;
+                    float wind = OldManAnimationMath.smoothStep(0.0F, 0.28F, sideAttack)
+                            * (1.0F - OldManAnimationMath.smoothStep(0.70F, 1.0F, sideAttack));
+                    open = 0.65F * wind;
+                    clench = 0.95F * OldManAnimationMath.smoothStep(0.30F, 0.55F, sideAttack)
+                            * (1.0F - OldManAnimationMath.smoothStep(0.75F, 1.0F, sideAttack));
+                    curl += 0.08F * Math.max(0.0F, Mth.sin(sidePhase)) * walk * (1.0F - fold);
+                    clench += 0.30F * Math.max(0.0F, -Mth.cos(sidePhase)) * walk * fold;
+                    open += 0.20F * Math.max(0.0F, Mth.cos(sidePhase)) * walk * fold;
+                }
+            }
+            if (left && (state == SpringLoadedOldManEntity.State.DASH
+                    || state == SpringLoadedOldManEntity.State.LEAP)) {
+                clench *= 0.90F;
+            }
+            clench *= 1.0F - death;
+            open = Math.max(open, 0.85F * death);
+            curl += -open + clench + twitch + 0.20F * hurt * Mth.sin(age * 2.2F + i);
+            curl = Mth.clamp(curl, -0.75F, 1.35F);
+            ModelPart base = this.fingerBases.get(i);
+            ModelPart middle = this.fingerMiddles.get(i);
+            ModelPart tip = this.fingerTips.get(i);
+            base.xRot = -0.10F - 0.28F * curl;
+            middle.xRot = -0.28F - 0.55F * curl;
+            tip.xRot = -0.48F - 0.85F * curl;
+            base.yRot = (finger - 1) * 0.08F * open;
+            base.zRot = (finger - 1) * (0.12F + 0.10F * open)
+                    + 0.025F * Mth.sin(age * 0.09F + i);
+            middle.zRot = (finger - 1) * 0.04F * open;
+            tip.zRot = 0.0F;
         }
+    }
 
-        float keySpeed = state == SpringLoadedOldManEntity.State.WINDUP
-                || state == SpringLoadedOldManEntity.State.DASH
-                || state == SpringLoadedOldManEntity.State.RELEASING ? 0.52F : 0.025F;
-        this.key.zRot = ageInTicks * keySpeed;
-        this.leftGear.zRot = ageInTicks * 0.08F;
-        this.rightGear.zRot = -ageInTicks * 0.11F;
-        this.backGear.zRot = -ageInTicks * 0.07F;
-        float compression = Math.max(0.45F, 1.0F - 0.42F * crouch - 0.18F * fold);
-        for (ModelPart spring : this.springs) {
-            spring.yScale = compression;
-        }
+    private void applySprings(SpringLoadedOldManEntity.State state, float age, float phase, float walk,
+                              float fold, float crouch, float progress, float death) {
+        float charge = state == SpringLoadedOldManEntity.State.RELEASING
+                || state == SpringLoadedOldManEntity.State.WINDUP
+                ? Mth.sin(progress * (float) Math.PI)
+                : state == SpringLoadedOldManEntity.State.DASH ? 0.35F : 0.0F;
+        float loose = state == SpringLoadedOldManEntity.State.STUNNED
+                ? 0.08F * Mth.sin(age * 1.4F) * (1.0F - progress) : 0.10F * death;
+        float common = -0.18F * charge + loose;
+        float step = Mth.sin(phase * 2.0F) * walk;
+        setSpring(this.spineSpring, 1.0F - 0.28F * crouch - 0.14F * fold
+                - 0.05F * Math.abs(this.body.xRot) + 0.025F * step + common);
+        setSpring(this.neckSpring, 1.0F - 0.12F * crouch
+                + 0.025F * Mth.sin(age * 0.10F) + common);
+        setSpring(this.leftArmSpring, 1.0F - 0.10F * crouch
+                - 0.06F * Math.abs(this.leftArm.xRot) * walk + 0.025F * step + common);
+        setSpring(this.rightArmSpring, 1.0F - 0.10F * crouch
+                - 0.06F * Math.abs(this.rightArm.xRot) * walk - 0.025F * step + common);
+        setSpring(this.leftElbowSpring, 1.0F - 0.07F * Math.abs(this.leftElbow.xRot) + common);
+        setSpring(this.rightElbowSpring, 1.0F - 0.07F * Math.abs(this.rightElbow.xRot) + common);
+        setSpring(this.leftLegSpring, 1.0F - 0.10F * fold
+                - 0.05F * Math.abs(this.leftLeg.xRot) * walk + 0.025F * step + common);
+        setSpring(this.rightLegSpring, 1.0F - 0.10F * fold
+                - 0.05F * Math.abs(this.rightLeg.xRot) * walk - 0.025F * step + common);
+        setSpring(this.leftKneeSpring, 1.0F - 0.10F * fold
+                - 0.07F * Math.abs(this.leftKnee.xRot) + common);
+        setSpring(this.rightKneeSpring, 1.0F - 0.10F * fold
+                - 0.07F * Math.abs(this.rightKnee.xRot) + common);
+    }
+
+    private static void setSpring(ModelPart spring, float scale) {
+        float compression = Mth.clamp(scale, 0.55F, 1.12F);
+        float bulge = 1.0F + (1.0F - compression) * 0.12F;
+        spring.yScale = compression;
+        spring.xScale = bulge;
+        spring.zScale = bulge;
+    }
+
+    private void advanceMechanisms(SpringLoadedOldManEntity.State state, float age,
+                                   float walk, float progress, float death) {
+        float delta = Float.isNaN(this.lastMechanismAge) ? 0.0F
+                : Mth.clamp(age - this.lastMechanismAge, 0.0F, 2.0F);
+        this.lastMechanismAge = age;
+        float keySpeed = switch (state) {
+            case RELEASING -> 0.30F + 0.50F * progress;
+            case WINDUP -> 0.20F + 0.85F * progress;
+            case DASH -> 1.10F;
+            case LEAP -> 0.55F;
+            case STUNNED -> 0.0F;
+            case HUNT -> 0.025F + walk * 0.08F;
+            case OBSERVE, WAITING -> 0.025F;
+        };
+        keySpeed *= 1.0F - death;
+        this.keyAngle = OldManAnimationMath.wrapAngle(this.keyAngle + delta * keySpeed);
+        float gearBoost = keySpeed * 0.35F;
+        this.leftGearAngle = OldManAnimationMath.wrapAngle(this.leftGearAngle
+                + delta * (0.08F + walk * 0.14F + gearBoost));
+        this.rightGearAngle = OldManAnimationMath.wrapAngle(this.rightGearAngle
+                - delta * (0.11F + walk * 0.12F + gearBoost * 0.80F));
+        float jitter = state == SpringLoadedOldManEntity.State.STUNNED
+                ? 0.035F * Mth.sin(age * 2.4F) * (1.0F - progress) : 0.0F;
+        this.key.zRot = this.keyAngle + jitter;
+        // The key and rear gear share a shaft, so their angles cannot drift apart.
+        this.backGear.zRot = this.keyAngle + jitter;
+        this.leftGear.zRot = this.leftGearAngle;
+        this.rightGear.zRot = this.rightGearAngle;
+    }
+
+    private static void applyLegPose(ModelPart leg, ModelPart knee, ModelPart foot,
+                                     OldManAnimationMath.LegPose pose, float weight) {
+        leg.xRot = Mth.lerp(weight, leg.xRot, pose.hip);
+        knee.xRot = Mth.lerp(weight, knee.xRot, pose.knee);
+        foot.xRot = Mth.lerp(weight, foot.xRot, pose.foot);
+    }
+
+    private static OldManAnimationMath.LegPose lerpPose(OldManAnimationMath.LegPose from,
+                                                         OldManAnimationMath.LegPose to, float progress) {
+        return new OldManAnimationMath.LegPose(
+                Mth.lerp(progress, from.hip, to.hip),
+                Mth.lerp(progress, from.knee, to.knee),
+                Mth.lerp(progress, from.foot, to.foot));
     }
 
     private void resetPose() {
         this.root.x = 0.0F;
         this.root.y = 0.0F;
         this.root.z = 0.0F;
-        this.root.xRot = 0.0F;
-        this.root.yRot = 0.0F;
-        this.root.zRot = 0.0F;
+        resetLimb(this.root);
         this.root.xScale = 1.0F;
         this.root.yScale = 1.0F;
         this.root.zScale = 1.0F;
         this.body.x = 0.0F;
         this.body.y = HIP_Y;
         this.body.z = 0.0F;
-        this.body.xRot = 0.0F;
-        this.body.yRot = 0.0F;
-        this.body.zRot = 0.0F;
-        this.head.xRot = 0.0F;
-        this.head.yRot = 0.0F;
-        this.head.zRot = 0.0F;
-        this.key.xRot = 0.0F;
-        this.key.yRot = 0.0F;
-        this.key.zRot = 0.0F;
-        this.leftGear.zRot = 0.0F;
-        this.rightGear.zRot = 0.0F;
-        this.backGear.zRot = 0.0F;
+        resetLimb(this.body);
+        resetLimb(this.head);
+        resetLimb(this.key);
+        resetLimb(this.leftGear);
+        resetLimb(this.rightGear);
+        resetLimb(this.backGear);
         resetLimb(this.leftArm);
         resetLimb(this.rightArm);
         resetLimb(this.leftElbow);
         resetLimb(this.rightElbow);
         resetLimb(this.leftClaw);
         resetLimb(this.rightClaw);
+        this.leftLeg.y = HIP_Y;
+        this.rightLeg.y = HIP_Y;
         resetLimb(this.leftLeg);
         resetLimb(this.rightLeg);
         resetLimb(this.leftKnee);
         resetLimb(this.rightKnee);
         resetLimb(this.leftFoot);
         resetLimb(this.rightFoot);
+        for (ModelPart toe : this.toes) {
+            resetLimb(toe);
+        }
         for (ModelPart spring : this.springs) {
+            spring.xScale = 1.0F;
             spring.yScale = 1.0F;
+            spring.zScale = 1.0F;
         }
         resetFingerPose();
     }
 
     private void resetFingerPose() {
         for (int i = 0; i < this.fingerBases.size(); i++) {
+            resetLimb(this.fingerBases.get(i));
+            resetLimb(this.fingerMiddles.get(i));
+            resetLimb(this.fingerTips.get(i));
             this.fingerBases.get(i).xRot = -0.124F;
-            this.fingerBases.get(i).yRot = 0.0F;
             this.fingerBases.get(i).zRot = (i % 3 - 1) * 0.12F;
             this.fingerMiddles.get(i).xRot = -0.322F;
-            this.fingerMiddles.get(i).yRot = 0.0F;
-            this.fingerMiddles.get(i).zRot = 0.0F;
             this.fingerTips.get(i).xRot = -0.54F;
-            this.fingerTips.get(i).yRot = 0.0F;
-            this.fingerTips.get(i).zRot = 0.0F;
         }
     }
 

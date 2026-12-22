@@ -53,6 +53,7 @@ public class SpringLoadedOldManEntity extends Monster {
     public static final int RELEASE_TICKS = 30;
     public static final int WINDUP_TICKS = 30;
     public static final int STUN_TICKS = 50;
+    public static final int DASH_TICKS = 20;
     public static final int DASH_COOLDOWN_TICKS = 240;
     public static final int TARGET_LOSS_TICKS = 1_200;
     private static final int TARGET_SCAN_TICKS = 20;
@@ -925,6 +926,7 @@ public class SpringLoadedOldManEntity extends Monster {
         int duration = switch (this.getState()) {
             case RELEASING -> RELEASE_TICKS;
             case WINDUP -> WINDUP_TICKS;
+            case DASH -> DASH_TICKS;
             case STUNNED -> STUN_TICKS;
             case LEAP -> LEAP_TICKS;
             default -> 1;
@@ -980,8 +982,11 @@ public class SpringLoadedOldManEntity extends Monster {
         if (this.getState() == State.WINDUP || this.getState() == State.RELEASING) {
             return "windup_charge";
         }
-        if (this.getState() == State.DASH || this.getState() == State.LEAP) {
+        if (this.getState() == State.DASH) {
             return "dash_strike";
+        }
+        if (this.getState() == State.LEAP) {
+            return "leap_strike";
         }
         if (this.getFold() > 0.5F) {
             return "crawl_folded";
