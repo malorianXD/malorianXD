@@ -292,6 +292,75 @@ public final class SpringLoadedOldManGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 90)
+    public static void creativeReturnIsReacquiredWithoutTargetLossWait(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 20));
+        player.setGameMode(GameType.CREATIVE);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        SpringLoadedOldManEntity oldMan = helper.spawn(ModEntities.SPRING_LOADED_OLD_MAN.get(), OLD_MAN_POS);
+        try {
+            oldMan.beginObservation(null);
+            setField(oldMan, "lostTicks", SpringLoadedOldManEntity.TARGET_LOSS_TICKS - 1);
+            Method tickServer = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "tickServer", ServerLevel.class);
+            tickServer.setAccessible(true);
+            tickServer.invoke(oldMan, helper.getLevel());
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
+                            && oldMan.getTargetUUID() == null,
+                    "An empty creative observation incorrectly entered target-loss waiting", oldMan);
+            player.setGameMode(GameType.SURVIVAL);
+            oldMan.tickCount = 0;
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            throw exception;
+        }
+        helper.runAtTickTime(45, () -> {
+            try {
+                check(helper, player.getUUID().equals(oldMan.getTargetUUID())
+                                && oldMan.getState() == SpringLoadedOldManEntity.State.OBSERVE
+                                && oldMan.getTarget() == null,
+                        "Old man did not reacquire a player who returned from creative", oldMan);
+                helper.succeed();
+            } finally {
+                oldMan.discard();
+                helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            }
+        });
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 90)
+    public static void huntMovesTowardSurvivalPlayer(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 8));
+        SpringLoadedOldManEntity oldMan = helper.spawn(ModEntities.SPRING_LOADED_OLD_MAN.get(), OLD_MAN_POS);
+        try {
+            oldMan.beginHunt(player);
+            setField(oldMan, "dashCooldown", 10_000);
+            setField(oldMan, "leapCooldown", 10_000);
+            setField(oldMan, "clawCooldown", 10_000);
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            throw exception;
+        }
+        double initialDistance = oldMan.distanceTo(player);
+        helper.runAtTickTime(60, () -> {
+            try {
+                check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.HUNT
+                                && oldMan.getTarget() == player
+                                && oldMan.distanceTo(player) < initialDistance - 1.0D,
+                        "HUNT did not move the old man toward its survival target", oldMan);
+                helper.succeed();
+            } finally {
+                oldMan.discard();
+                helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            }
+        });
+    }
+
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
     public static void targetLossWaitsWithoutReleasingOwnership(GameTestHelper helper)
             throws ReflectiveOperationException {

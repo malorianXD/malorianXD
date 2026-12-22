@@ -41,6 +41,7 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
     private static final int GLOW_V = 192;
     private static final float GROUND_Y = 24.0F;
     private static final float REST_HEIGHT = 104.0F;
+    private static final float HIP_Y = -22.0F;
     private static final float DEG_TO_RAD = (float) Math.PI / 180.0F;
 
     protected final ModelPart root;
@@ -127,15 +128,17 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
 
         // The torso is deliberately an open ladder/frame, not a solid box.
         CubeListBuilder bodyBuilder = CubeListBuilder.create()
-                .texOffs(DARK_U, DARK_V).addBox(-1.3F, -43.0F, -1.5F, 2.6F, 38.0F, 3.0F)
-                .texOffs(IRON_U, IRON_V).addBox(-6.2F, -41.0F, -2.0F, 1.6F, 33.0F, 4.0F)
-                .texOffs(IRON_U, IRON_V).addBox(4.6F, -41.0F, -2.0F, 1.6F, 33.0F, 4.0F)
-                .texOffs(COPPER_U, COPPER_V).addBox(-7.2F, -43.0F, -3.2F, 14.4F, 2.4F, 6.4F)
+                .texOffs(DARK_U, DARK_V).addBox(-1.3F, -37.0F, -1.5F, 2.6F, 32.0F, 3.0F)
+                .texOffs(IRON_U, IRON_V).addBox(-6.2F, -35.0F, -2.0F, 1.6F, 27.0F, 4.0F)
+                .texOffs(IRON_U, IRON_V).addBox(4.6F, -35.0F, -2.0F, 1.6F, 27.0F, 4.0F)
+                .texOffs(COPPER_U, COPPER_V).addBox(-7.2F, -37.0F, -3.2F, 14.4F, 2.4F, 6.4F)
                 .texOffs(COPPER_U, COPPER_V).addBox(-5.8F, -8.0F, -3.0F, 11.6F, 3.0F, 6.0F)
                 .texOffs(DARK_U, DARK_V).addBox(-3.8F, -5.0F, -2.2F, 7.6F, 4.0F, 4.4F)
-                .texOffs(STEEL_U, STEEL_V).addBox(-0.8F, -39.0F, -4.1F, 1.6F, 28.0F, 1.2F);
+                .texOffs(STEEL_U, STEEL_V).addBox(-0.8F, -33.0F, -4.1F, 1.6F, 22.0F, 1.2F);
         for (int i = 0; i < 5; i++) {
-            float y = -37.0F + i * 6.0F;
+            // Keep the upper rung fixed and compress the lower four into the
+            // shorter torso instead of moving the whole chest with the hips.
+            float y = -31.0F + i * 4.5F;
             bodyBuilder.texOffs(IRON_U, IRON_V)
                     .addBox(-5.8F, y, -3.8F, 11.6F, 1.25F, 1.4F)
                     .addBox(-5.8F, y, 2.5F, 11.6F, 1.25F, 1.4F)
@@ -146,17 +149,17 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         bodyBuilder.texOffs(PATINA_U, PATINA_V)
                 .addBox(-4.8F, -12.0F, -3.7F, 2.0F, 5.0F, 1.4F)
                 .addBox(2.8F, -12.0F, -3.7F, 2.0F, 5.0F, 1.4F);
-        PartDefinition body = root.addOrReplaceChild("body", bodyBuilder, PartPose.offset(0.0F, -16.0F, 0.0F));
+        PartDefinition body = root.addOrReplaceChild("body", bodyBuilder, PartPose.offset(0.0F, HIP_Y, 0.0F));
 
-        addSpring(body, "spine_spring", 0.0F, -40.0F, 3.8F, 31.0F, 1.7F);
-        addSpring(body, "neck_spring", 0.0F, -49.0F, 1.5F, 7.0F, 1.5F);
-        addJoint(body, "left_shoulder", -7.5F, -40.0F, 0.0F, 4.0F);
-        addJoint(body, "right_shoulder", 7.5F, -40.0F, 0.0F, 4.0F);
+        addSpring(body, "spine_spring", 0.0F, -34.0F, 3.8F, 25.0F, 1.7F);
+        addSpring(body, "neck_spring", 0.0F, -43.0F, 1.5F, 7.0F, 1.5F);
+        addJoint(body, "left_shoulder", -7.5F, -34.0F, 0.0F, 4.0F);
+        addJoint(body, "right_shoulder", 7.5F, -34.0F, 0.0F, 4.0F);
         addHead(body);
         addKey(body);
-        addGear(body, "left_gear", 0.0F, -29.0F, -5.0F, 5.0F, 10);
-        addGear(body, "right_gear", 0.0F, -13.0F, -4.8F, 3.2F, 8);
-        addGear(body, "back_gear", 0.0F, -28.0F, 5.0F, 6.0F, 12);
+        addGear(body, "left_gear", 0.0F, -23.0F, -5.0F, 5.0F, 10);
+        addGear(body, "right_gear", 0.0F, -7.0F, -4.8F, 3.2F, 8);
+        addGear(body, "back_gear", 0.0F, -22.0F, 5.0F, 6.0F, 12);
         addArm(body, "left_arm", "left_elbow", "left_claw", 9.0F);
         addArm(body, "right_arm", "right_elbow", "right_claw", -9.0F);
         addLeg(root, "left_leg", "left_knee", "left_foot", 4.5F);
@@ -181,7 +184,7 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
                         .texOffs(COPPER_U, COPPER_V).addBox(0.4F, -11.5F, -11.0F, 0.65F, 9.0F, 0.8F)
                         .texOffs(STEEL_U, STEEL_V).addBox(-4.8F, -3.0F, -9.5F, 9.6F, 1.5F, 4.0F)
                         .texOffs(PATINA_U, PATINA_V).addBox(-3.5F, -1.8F, -8.5F, 7.0F, 1.5F, 3.0F),
-                PartPose.offset(0.0F, -48.0F, -1.0F));
+                PartPose.offset(0.0F, -42.0F, -1.0F));
         for (int i = 0; i < 6; i++) {
             float x = i % 2 == 0 ? -5.0F : 4.4F;
             float y = -12.0F + (i / 2) * 3.5F;
@@ -198,24 +201,18 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         }
     }
 
-    /** A large open figure-eight key on the upper back, as in the reference. */
+    /** A flat, open figure-eight handle on a short shaft coaxial with the back gear. */
     private static void addKey(PartDefinition body) {
         PartDefinition key = body.addOrReplaceChild("windup_key", CubeListBuilder.create()
-                        .texOffs(STEEL_U, STEEL_V).addBox(-1.5F, -2.0F, -5.0F, 3.0F, 4.0F, 9.0F)
-                        .texOffs(COPPER_U, COPPER_V).addBox(-2.2F, -2.2F, 2.5F, 4.4F, 4.4F, 3.0F),
-                PartPose.offset(5.0F, -36.0F, 5.0F));
-        key.addOrReplaceChild("stem", CubeListBuilder.create()
-                        .texOffs(COPPER_U, COPPER_V).addBox(-1.2F, -22.0F, -1.2F, 2.4F, 22.0F, 2.4F)
-                        .texOffs(IRON_U, IRON_V).addBox(-0.45F, -21.0F, -1.5F, 0.9F, 20.0F, 3.0F),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 4.0F, 0.0F, 0.0F, 0.25F));
-        addLoop(key, "lower_loop", 1.0F, -15.0F, 5.0F, 5.0F, 8, 1.8F, 2.2F);
-        addLoop(key, "upper_loop", 7.0F, -25.0F, 5.0F, 5.0F, 8, 1.8F, 2.2F);
-        key.addOrReplaceChild("lower_hub", CubeListBuilder.create()
-                        .texOffs(COPPER_U, COPPER_V).addBox(-1.3F, -1.3F, -1.2F, 2.6F, 2.6F, 2.4F),
-                PartPose.offset(1.0F, -15.0F, 5.0F));
-        key.addOrReplaceChild("upper_hub", CubeListBuilder.create()
-                        .texOffs(COPPER_U, COPPER_V).addBox(-1.3F, -1.3F, -1.2F, 2.6F, 2.6F, 2.4F),
-                PartPose.offset(7.0F, -25.0F, 5.0F));
+                        .texOffs(COPPER_U, COPPER_V).addBox(-1.1F, -1.1F, -0.5F, 2.2F, 2.2F, 6.5F)
+                        .texOffs(STEEL_U, STEEL_V).addBox(-1.8F, -1.8F, 3.5F, 3.6F, 3.6F, 1.4F)
+                        .texOffs(COPPER_U, COPPER_V).addBox(-1.4F, -1.4F, 5.0F, 2.8F, 2.8F, 2.4F),
+                PartPose.offset(0.0F, -22.0F, 5.0F));
+        addLoop(key, "lower_loop", 0.0F, -6.0F, 6.5F, 5.0F, 8, 1.8F, 2.2F);
+        addLoop(key, "upper_loop", 0.0F, -16.0F, 6.5F, 5.0F, 8, 1.8F, 2.2F);
+        key.addOrReplaceChild("loop_bridge", CubeListBuilder.create()
+                        .texOffs(COPPER_U, COPPER_V).addBox(-1.2F, -1.4F, -1.1F, 2.4F, 2.8F, 2.2F),
+                PartPose.offset(0.0F, -11.0F, 6.5F));
     }
 
     /** Open polygonal rim; the empty center is intentional. */
@@ -280,7 +277,7 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
                         .texOffs(DARK_U, DARK_V).addBox(-1.1F, 0.0F, -1.1F, 2.2F, 22.0F, 2.2F)
                         .texOffs(IRON_U, IRON_V).addBox(-1.8F, 0.0F, -1.8F, 3.6F, 3.0F, 3.6F)
                         .texOffs(COPPER_U, COPPER_V).addBox(-1.6F, 18.0F, -1.6F, 3.2F, 2.5F, 3.2F),
-                PartPose.offset(x, -41.0F, 0.0F));
+                PartPose.offset(x, -35.0F, 0.0F));
         addJoint(arm, "shoulder_joint", 0.0F, 0.0F, 0.0F, 3.8F);
         addSpring(arm, "spring", 0.0F, 4.0F, 0.0F, 14.0F, 1.65F);
         PartDefinition elbow = arm.addOrReplaceChild(elbowName, CubeListBuilder.create()
@@ -320,25 +317,25 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
     private static void addLeg(PartDefinition root, String legName, String kneeName,
                                String footName, float x) {
         PartDefinition leg = root.addOrReplaceChild(legName, CubeListBuilder.create()
-                        .texOffs(DARK_U, DARK_V).addBox(-1.1F, 0.0F, -1.1F, 2.2F, 20.0F, 2.2F)
+                        .texOffs(DARK_U, DARK_V).addBox(-1.1F, 0.0F, -1.1F, 2.2F, 23.0F, 2.2F)
                         .texOffs(COPPER_U, COPPER_V).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 3.0F, 4.0F)
-                        .texOffs(IRON_U, IRON_V).addBox(-1.5F, 17.0F, -1.5F, 3.0F, 2.0F, 3.0F),
-                PartPose.offset(x, -16.0F, 0.0F));
+                        .texOffs(IRON_U, IRON_V).addBox(-1.5F, 20.0F, -1.5F, 3.0F, 2.0F, 3.0F),
+                PartPose.offset(x, HIP_Y, 0.0F));
         addJoint(leg, "hip_joint", 0.0F, 0.0F, 0.0F, 4.0F);
-        addSpring(leg, "spring", 0.0F, 4.0F, 0.0F, 13.0F, 1.7F);
+        addSpring(leg, "spring", 0.0F, 4.0F, 0.0F, 16.0F, 1.7F);
         PartDefinition knee = leg.addOrReplaceChild(kneeName, CubeListBuilder.create()
-                        .texOffs(IRON_U, IRON_V).addBox(-1.0F, 0.0F, -1.0F, 2.0F, 16.0F, 2.0F)
+                        .texOffs(IRON_U, IRON_V).addBox(-1.0F, 0.0F, -1.0F, 2.0F, 19.0F, 2.0F)
                         .texOffs(COPPER_U, COPPER_V).addBox(-2.2F, 0.0F, -2.2F, 4.4F, 3.2F, 4.4F)
-                        .texOffs(COPPER_U, COPPER_V).addBox(-1.6F, 13.0F, -1.6F, 3.2F, 2.0F, 3.2F),
-                PartPose.offset(0.0F, 20.0F, 0.0F));
+                        .texOffs(COPPER_U, COPPER_V).addBox(-1.6F, 16.0F, -1.6F, 3.2F, 2.0F, 3.2F),
+                PartPose.offset(0.0F, 23.0F, 0.0F));
         addJoint(knee, "knee_joint", 0.0F, 0.0F, 0.0F, 4.2F);
-        addSpring(knee, "spring", 0.0F, 3.0F, 0.0F, 11.0F, 1.55F);
+        addSpring(knee, "spring", 0.0F, 3.0F, 0.0F, 14.0F, 1.55F);
         PartDefinition foot = knee.addOrReplaceChild(footName, CubeListBuilder.create()
                         .texOffs(DARK_U, DARK_V).addBox(-3.2F, 0.0F, -4.5F, 6.4F, 3.0F, 9.0F)
                         .texOffs(IRON_U, IRON_V).addBox(-3.5F, 3.0F, -5.0F, 7.0F, 1.0F, 10.0F)
                         .texOffs(COPPER_U, COPPER_V).addBox(-2.8F, 0.0F, 3.5F, 5.6F, 2.0F, 2.5F)
                         .texOffs(PATINA_U, PATINA_V).addBox(-2.5F, 1.0F, -4.8F, 5.0F, 1.2F, 1.2F),
-                PartPose.offset(0.0F, 16.0F, 0.0F));
+                PartPose.offset(0.0F, 19.0F, 0.0F));
         for (int i = 0; i < 3; i++) {
             foot.addOrReplaceChild("toe_" + i, CubeListBuilder.create()
                             .texOffs(IRON_U, IRON_V).addBox(-0.85F, 0.0F, -3.0F, 1.7F, 1.8F, 3.2F)
@@ -396,7 +393,7 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
                 ? Mth.sin(ageInTicks * 0.08F) * 0.025F : 0.0F;
 
         // A permanent forward hunch is part of the silhouette, including idle.
-        this.body.y = -16.0F + 6.0F * fold + 8.0F * crouch;
+        this.body.y = HIP_Y + 6.0F * fold + 8.0F * crouch;
         this.body.z = -1.8F - 1.5F * fold;
         this.body.xRot = 0.20F + idle + 0.78F * fold + 0.28F * crouch + 0.10F * sprint;
         this.body.zRot = stride * 0.025F * (1.0F - fold);
@@ -419,6 +416,10 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         this.rightElbow.xRot = -0.20F - 0.55F * fold - 0.35F * crouch;
         this.leftClaw.xRot = 0.12F + crawl * 0.25F;
         this.rightClaw.xRot = 0.12F + crawl * 0.25F;
+        // Turn the palms toward the thighs. The finger row then runs front-to-
+        // back and the existing negative X curls point inward, not outward.
+        this.leftClaw.yRot = (float) (Math.PI * 0.5D);
+        this.rightClaw.yRot = (float) (-Math.PI * 0.5D);
 
         if (state == SpringLoadedOldManEntity.State.DASH
                 || state == SpringLoadedOldManEntity.State.LEAP) {
@@ -472,7 +473,7 @@ public class SpringLoadedOldManModel<T extends SpringLoadedOldManEntity> extends
         this.root.yScale = 1.0F;
         this.root.zScale = 1.0F;
         this.body.x = 0.0F;
-        this.body.y = -16.0F;
+        this.body.y = HIP_Y;
         this.body.z = 0.0F;
         this.body.xRot = 0.0F;
         this.body.yRot = 0.0F;

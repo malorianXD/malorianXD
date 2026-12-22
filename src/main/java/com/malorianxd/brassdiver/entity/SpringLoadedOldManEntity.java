@@ -55,6 +55,8 @@ public class SpringLoadedOldManEntity extends Monster {
     public static final int STUN_TICKS = 50;
     public static final int DASH_COOLDOWN_TICKS = 240;
     public static final int TARGET_LOSS_TICKS = 1_200;
+    private static final int TARGET_SCAN_TICKS = 20;
+    private static final double TARGET_SCAN_RANGE = 100.0D;
     private static final double BASE_SPEED = 0.32D;
     private static final double DASH_SPEED = 0.75D;
     private static final double DASH_DISTANCE = 15.0D;
@@ -198,12 +200,29 @@ public class SpringLoadedOldManEntity extends Monster {
 
         Player player = this.resolveTarget();
         State state = this.getState();
+        if (state != State.WAITING && player == null && this.targetUUID == null) {
+            // An ignored creative/spectator target must not leave a combat state
+            // spinning forever. Empty observation instead retries acquisition.
+            if (state != State.OBSERVE) {
+                this.beginObservation(null);
+                state = State.OBSERVE;
+            }
+            if (this.tickCount % TARGET_SCAN_TICKS == 0) {
+                player = this.findNearestValidPlayer(level, TARGET_SCAN_RANGE);
+                if (player != null) {
+                    this.beginObservation(player);
+                }
+            }
+        }
         if (state == State.WAITING) {
             this.tickWaiting(level, player);
             this.updatePosture(level, player);
             return;
         }
-        if (state != State.WAITING && this.tickTargetLoss(level, player)) {
+        // The loss timer belongs to a previously acquired UUID. With no UUID
+        // there is no stale target to wait for, so keep scanning instead of
+        // entering a director wait that could never acquire anybody.
+        if (this.targetUUID != null && this.tickTargetLoss(level, player)) {
             this.updatePosture(level, player);
             return;
         }
@@ -618,6 +637,23 @@ public class SpringLoadedOldManEntity extends Monster {
             }
         }
         return null;
+    }
+
+    @Nullable
+    private Player findNearestValidPlayer(ServerLevel level, double range) {
+        Player nearest = null;
+        double nearestDistance = range * range;
+        for (Player player : level.players()) {
+            if (!isValidPlayerTarget(player)) {
+                continue;
+            }
+            double distance = this.distanceToSqr(player);
+            if (distance <= nearestDistance) {
+                nearest = player;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
     }
 
     public void beginObservation(@Nullable Player player) {

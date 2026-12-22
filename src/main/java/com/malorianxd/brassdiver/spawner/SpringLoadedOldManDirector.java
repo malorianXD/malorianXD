@@ -371,6 +371,12 @@ public final class SpringLoadedOldManDirector extends SavedData {
 
     private void relocateWaitingEntity(ServerLevel level, SpringLoadedOldManEntity entity) {
         ServerPlayer target = this.findPlayer(level, this.waitingTargetUUID);
+        if (target == null) {
+            // Old saves and creative disengagement can produce a wait with no
+            // usable UUID. Prefer the saved target, but do not wait forever
+            // when another eligible player is already nearby.
+            target = findNearestValidPlayer(level, entity, SpringLoadedOldManSpawnRules.MAX_SPAWN_DISTANCE);
+        }
         BlockPos pos = target == null ? null
                 : SpringLoadedOldManSpawnRules.findBlindSpawn(level, target, level.random);
         if (target == null || pos == null) {
