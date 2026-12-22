@@ -413,9 +413,9 @@ public final class SpringLoadedOldManDirector extends SavedData {
     }
 
     @Nullable
-    private static Player findNearestValidPlayer(ServerLevel level, SpringLoadedOldManEntity entity,
-                                                  double range) {
-        Player nearest = null;
+    private static ServerPlayer findNearestValidPlayer(ServerLevel level, SpringLoadedOldManEntity entity,
+                                                        double range) {
+        ServerPlayer nearest = null;
         double nearestDistance = range * range;
         for (ServerPlayer player : level.players()) {
             if (!SpringLoadedOldManEntity.isValidPlayerTarget(player)) {
