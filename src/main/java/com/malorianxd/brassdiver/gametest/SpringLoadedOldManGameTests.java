@@ -292,7 +292,7 @@ public final class SpringLoadedOldManGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 90)
+    @GameTest(template = TEMPLATE, batch = "oldManReacquireBatch", timeoutTicks = 90)
     public static void creativeReturnIsReacquiredWithoutTargetLossWait(GameTestHelper helper)
             throws ReflectiveOperationException {
         ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 20));
@@ -331,7 +331,7 @@ public final class SpringLoadedOldManGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 90)
+    @GameTest(template = TEMPLATE, batch = "oldManHuntBatch", timeoutTicks = 90)
     public static void huntMovesTowardSurvivalPlayer(GameTestHelper helper)
             throws ReflectiveOperationException {
         ServerPlayer player = spawnServerPlayer(helper, OLD_MAN_POS.offset(0, 0, 8));
@@ -352,7 +352,10 @@ public final class SpringLoadedOldManGameTests {
                 check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.HUNT
                                 && oldMan.getTarget() == player
                                 && oldMan.distanceTo(player) < initialDistance - 1.0D,
-                        "HUNT did not move the old man toward its survival target", oldMan);
+                        "HUNT did not move the old man toward its survival target: state="
+                                + oldMan.getState() + ", distance=" + oldMan.distanceTo(player)
+                                + ", initial=" + initialDistance + ", navigationDone="
+                                + oldMan.getNavigation().isDone() + ", position=" + oldMan.position(), oldMan);
                 helper.succeed();
             } finally {
                 oldMan.discard();
