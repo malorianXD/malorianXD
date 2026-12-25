@@ -50,12 +50,10 @@
   "key.brassdiver.spotlight": "Переключить прожектор шлема",
   "key.categories.brassdiver": "Латунный водолаз",
   "item.brassdiver.sonar": "Импульсный сонар",
-  "item.brassdiver.sonar.tooltip": "ПКМ: один слепой импульс эха на 2 секунды",
-  "item.brassdiver.sonar.cost": "Тратит %s с воздуха · перезарядка %s с · снимок на %s блоков",
+  "item.brassdiver.sonar.tooltip": "ПКМ: один слепой импульс эха на 2 секунды · без костюма и баллона",
+  "item.brassdiver.sonar.details": "Перезарядка %s с · снимок всех сущностей в радиусе %s блоков · без расхода воздуха",
   "item.brassdiver.sonar.warning": "Пинг слышат водолазы сквозь стены",
-  "item.brassdiver.air_tank.usage": "Спокойно: 12 мин · Спринт: 4× · Удары и сонар тратят запас",
+  "item.brassdiver.air_tank.usage": "Спокойно: 12 мин · Спринт: 4× · Удары тратят дополнительный запас",
   "message.brassdiver.sonar.cooldown": "Сонар ещё перезаряжается",
-  "message.brassdiver.sonar.no_chest": "Наденьте нагрудник водолаза с баллоном",
-  "message.brassdiver.sonar.not_enough_air": "Для сонара нужно 12 секунд запаса в баллоне",
-  "subtitles.brassdiver.sonar_ping": "Громкий пинг сонара разносится эхом в темноте"
+  "subtitles.brassdiver.sonar_ping": "Громкий пинг активного сонара разносится эхом в темноте"
 }

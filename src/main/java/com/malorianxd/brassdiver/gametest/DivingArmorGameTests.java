@@ -24,7 +24,9 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -392,52 +394,64 @@ public final class DivingArmorGameTests {
     }
 
     @GameTest(template = TEMPLATE, templateNamespace = NAMESPACE, batch = "divingArmorBatch", timeoutTicks = 60)
-    public static void divingSonarPulseAlertsAndConsumesAir(GameTestHelper helper) {
+    public static void divingSonarPulseIsStandaloneAndDetectsAllEntities(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = null;
         CorruptedBrassDiverEntity diver = null;
+        Entity vanilla = null;
+        ItemEntity drop = null;
         try {
             BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
             player = spawnServerPlayer(helper, base);
             player.setPos(base.getX() + 0.5D, base.getY(), base.getZ() + 0.5D);
             diver = helper.spawnWithNoFreeWill(ModEntities.BROKEN_SPEAR.get(), new BlockPos(8, 2, 2));
-            ItemStack chest = new ItemStack(ModItems.DIVING_CHESTPLATE.get());
-            ItemStack tank = new ItemStack(ModItems.AIR_TANK.get());
-            DivingArmorData.setAir(tank, DivingArmorData.TANK_CAPACITY_TICKS);
-            DivingArmorData.setTank(chest, 0, tank);
-            player.setItemSlot(EquipmentSlot.CHEST, chest);
+            vanilla = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(8, 2, 5));
             ItemStack sonar = new ItemStack(ModItems.SONAR.get());
             player.setItemInHand(InteractionHand.MAIN_HAND, sonar);
             Vec3 origin = player.position().add(0.0D, 0.35D, 0.0D);
-            List<SonarPulsePacket.Echo> echoes = SonarService.collectEchoes(level, origin);
+            BlockPos dropPos = base.offset(5, 1, 5);
+            drop = new ItemEntity(level, dropPos.getX() + 0.5D, dropPos.getY(), dropPos.getZ() + 0.5D,
+                    new ItemStack(Items.COPPER_INGOT));
+            level.addFreshEntity(drop);
+
+            // No chestplate, tank, or air is installed. Both a vanilla living
+            // entity and a non-living item entity must appear in the snapshot.
+            List<SonarPulsePacket.Echo> echoes = SonarService.collectEchoes(level, origin, player);
             final CorruptedBrassDiverEntity targetDiver = diver;
+            final Entity targetVanilla = vanilla;
+            final ItemEntity targetDrop = drop;
+            final Vec3 ownerPosition = player.position();
             boolean foundCorrupted = echoes.stream().anyMatch(echo -> echo.corrupted
                     && Math.abs(echo.x - targetDiver.getX()) < 0.001D
                     && Math.abs(echo.z - targetDiver.getZ()) < 0.001D);
-            if (!check(helper, foundCorrupted,
-                    "The sonar snapshot did not contain the corrupted diver", diver)) {
+            boolean foundVanilla = echoes.stream().anyMatch(echo -> !echo.corrupted
+                    && Math.abs(echo.x - targetVanilla.getX()) < 0.001D
+                    && Math.abs(echo.z - targetVanilla.getZ()) < 0.001D);
+            boolean foundDrop = echoes.stream().anyMatch(echo -> !echo.corrupted
+                    && Math.abs(echo.x - targetDrop.getX()) < 0.001D
+                    && Math.abs(echo.z - targetDrop.getZ()) < 0.001D);
+            boolean foundOwner = echoes.stream().anyMatch(echo ->
+                    Math.abs(echo.x - ownerPosition.x) < 0.001D
+                            && Math.abs(echo.z - ownerPosition.z) < 0.001D);
+            if (!check(helper, foundCorrupted && foundVanilla && foundDrop && !foundOwner,
+                    "Sonar did not snapshot every entity type or included its owner", diver)) {
                 return;
             }
             SonarService.PingResult result = SonarService.ping(player, sonar);
             if (!check(helper, result == SonarService.PingResult.SUCCESS
-                            && DivingArmorData.getTotalAir(chest)
-                            == DivingArmorData.TANK_CAPACITY_TICKS - SonarService.AIR_COST
-                            && diver.getTarget() == player,
-                    "Sonar did not charge its air cost and acoustically alert the diver", diver)) {
+                            && DivingArmorData.equippedChest(player) == null
+                            && diver.getTarget() == null,
+                    "Standalone sonar required equipment or tracked the source instead of the ping", diver)) {
                 return;
             }
-            int afterPing = DivingArmorData.getTotalAir(chest);
-            if (!check(helper, SonarService.ping(player, sonar) == SonarService.PingResult.COOLDOWN
-                            && DivingArmorData.getTotalAir(chest) == afterPing,
-                    "Sonar cooldown allowed a second charged impulse", diver)) {
+            if (!check(helper, SonarService.ping(player, sonar) == SonarService.PingResult.COOLDOWN,
+                    "Sonar cooldown allowed a second impulse", diver)) {
                 return;
             }
             player.getCooldowns().removeCooldown(ModItems.SONAR.get());
-            DivingArmorData.consumeAir(chest, DivingArmorData.TANK_CAPACITY_TICKS);
-            if (!check(helper, SonarService.ping(player, sonar)
-                            == SonarService.PingResult.NOT_ENOUGH_AIR
-                            && DivingArmorData.getTotalAir(chest) == 0,
-                    "An empty tank powered a sonar impulse", diver)) {
+            if (!check(helper, SonarService.ping(player, sonar) == SonarService.PingResult.SUCCESS
+                            && DivingArmorData.equippedChest(player) == null,
+                    "Sonar stopped working without a tank or suit after cooldown", diver)) {
                 return;
             }
         } finally {
@@ -447,6 +461,12 @@ public final class DivingArmorGameTests {
             }
             if (diver != null) {
                 diver.discard();
+            }
+            if (vanilla != null) {
+                vanilla.discard();
+            }
+            if (drop != null) {
+                drop.discard();
             }
         }
         helper.succeed();

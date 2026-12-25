@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** A single fixed sonar snapshot; it is not a continuing entity tracker. */
+/** A single fixed all-entity sonar snapshot; it is not a continuing entity tracker. */
 public final class SonarPulsePacket {
     public static final int MAX_ECHOES = 64;
     public static final int ECHO_DURATION_TICKS = 40;

@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** Handheld impulse sonar. The server owns every charge and acoustic alert. */
+/** Standalone handheld impulse sonar. The server owns cooldown and acoustic alerts. */
 public final class SonarItem extends Item {
     public SonarItem(Properties properties) {
         super(properties);
@@ -33,7 +33,7 @@ public final class SonarItem extends Item {
         }
 
         if (level.isClientSide) {
-            // Prediction only; the server repeats the check and owns the charge.
+            // Prediction only; the server repeats the check and owns the cooldown.
             player.getCooldowns().addCooldown(this, SonarService.COOLDOWN_TICKS);
             player.swing(hand);
         } else if (player instanceof ServerPlayer serverPlayer) {
@@ -49,13 +49,9 @@ public final class SonarItem extends Item {
     }
 
     private static void sendFailure(ServerPlayer player, SonarService.PingResult result) {
-        String key = switch (result) {
-            case COOLDOWN -> "message.brassdiver.sonar.cooldown";
-            case NO_CHEST -> "message.brassdiver.sonar.no_chest";
-            case NOT_ENOUGH_AIR -> "message.brassdiver.sonar.not_enough_air";
-            case SUCCESS -> "message.brassdiver.sonar.cooldown";
-        };
-        player.displayClientMessage(Component.translatable(key), true);
+        if (result == SonarService.PingResult.COOLDOWN) {
+            player.displayClientMessage(Component.translatable("message.brassdiver.sonar.cooldown"), true);
+        }
     }
 
     @Override
@@ -64,9 +60,8 @@ public final class SonarItem extends Item {
         super.appendHoverText(stack, level, tooltip, flag);
         tooltip.add(Component.translatable("item.brassdiver.sonar.tooltip")
                 .withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("item.brassdiver.sonar.cost",
-                        SonarService.AIR_COST / 20, SonarService.COOLDOWN_TICKS / 20,
-                        (int) SonarService.DETECTION_RADIUS)
+        tooltip.add(Component.translatable("item.brassdiver.sonar.details",
+                        SonarService.COOLDOWN_TICKS / 20, (int) SonarService.DETECTION_RADIUS)
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.brassdiver.sonar.warning")
                 .withStyle(ChatFormatting.RED));

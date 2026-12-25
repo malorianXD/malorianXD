@@ -681,7 +681,8 @@ public class BrassDiverEntity extends Monster {
 
     /**
      * Sonar is deliberately louder than ordinary footsteps: it bypasses the
-     * noise cooldown and gives the diver a real target, even through walls.
+     * noise cooldown and saves the exact fixed ping origin, even through walls.
+     * It investigates that position rather than tracking the moving source player.
      * Post-kill retreat remains inviolable.
      */
     public void hearSonar(Vec3 noise, @Nullable Player source) {
@@ -689,16 +690,11 @@ public class BrassDiverEntity extends Monster {
             return;
         }
         this.clearStalk();
+        this.setTarget(null);
         this.heardNoise = noise;
         this.noiseInvestigationTicks = 0;
         this.noiseCooldown = NOISE_COOLDOWN_TICKS;
-        if (source != null && this.isValidStalkPlayer(source)) {
-            this.setTarget(source);
-            this.getNavigation().moveTo(source, 1.15D);
-        } else {
-            this.setTarget(null);
-            this.getNavigation().moveTo(noise.x, noise.y, noise.z, 1.15D);
-        }
+        this.getNavigation().moveTo(noise.x, noise.y, noise.z, 1.15D);
         this.playSound(this.getNoiseSound(), 1.4F, 0.48F);
     }
 
