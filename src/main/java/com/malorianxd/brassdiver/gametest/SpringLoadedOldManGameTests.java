@@ -273,16 +273,18 @@ public final class SpringLoadedOldManGameTests {
         BlockPos playerPos = new BlockPos(17, 3, 20);
         BlockPos absoluteStart = helper.absolutePos(start);
         BlockPos absolutePlayer = helper.absolutePos(playerPos);
-        // X=17 is the boundary between the two interior columns. A 1.2-wide
-        // box fits there, so this test isolates the raised entrance rather
-        // than accidentally requiring a third column for alignment.
+        // The old man starts on the boundary between the two interior columns,
+        // while the player stands at the center of one column. The folded
+        // steering must choose a nearby free destination instead of requiring
+        // the player to align perfectly or routing around the tunnel.
         double centerX = absoluteStart.getX();
         SpringLoadedOldManEntity oldMan = helper.spawn(ModEntities.SPRING_LOADED_OLD_MAN.get(), start);
         ServerPlayer player = spawnServerPlayer(helper, playerPos);
         AtomicInteger collidingTicks = new AtomicInteger();
         try {
             oldMan.setPos(centerX, absoluteStart.getY(), absoluteStart.getZ() + 0.5D);
-            player.setPos(centerX, absolutePlayer.getY(), absolutePlayer.getZ() + 0.5D);
+            player.setPos(absolutePlayer.getX() + 0.5D, absolutePlayer.getY(),
+                    absolutePlayer.getZ() + 0.5D);
             oldMan.beginHunt(player);
             setField(oldMan, "dashCooldown", 10_000);
             setField(oldMan, "leapCooldown", 10_000);
@@ -293,15 +295,21 @@ public final class SpringLoadedOldManGameTests {
                 }
             });
             double entranceZ = helper.absolutePos(new BlockPos(17, 2, 15)).getZ();
+            double tunnelMinX = helper.absolutePos(new BlockPos(16, 2, 15)).getX()
+                    + SpringLoadedOldManEntity.WIDTH * 0.5D;
+            double tunnelMaxX = helper.absolutePos(new BlockPos(17, 2, 15)).getX() + 1.0D
+                    - SpringLoadedOldManEntity.WIDTH * 0.5D;
             helper.runAtTickTime(160, () -> {
                 try {
                     boolean inside = oldMan.getZ() > entranceZ + 1.0D
-                            && oldMan.getY() >= absolutePlayer.getY() - 0.05D;
+                            && oldMan.getY() >= absolutePlayer.getY() - 0.05D
+                            && oldMan.getX() >= tunnelMinX - 0.05D
+                            && oldMan.getX() <= tunnelMaxX + 0.05D;
                     check(helper, inside && oldMan.getState() == SpringLoadedOldManEntity.State.HUNT
                                     && oldMan.getFold() > 0.5F && collidingTicks.get() == 0,
                             "Raised 2x3 tunnel was not traversed cleanly: state=" + oldMan.getState()
-                                    + ", position=" + oldMan.position() + ", fold=" + oldMan.getFold()
-                                    + ", collidingTicks=" + collidingTicks.get()
+                                    + ", position=" + oldMan.position() + ", player=" + player.position()
+                                    + ", fold=" + oldMan.getFold() + ", collidingTicks=" + collidingTicks.get()
                                     + ", navigationDone=" + oldMan.getNavigation().isDone(), oldMan);
                     helper.succeed();
                 } finally {

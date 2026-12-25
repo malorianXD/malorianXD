@@ -63,6 +63,9 @@ public class SpringLoadedOldManEntity extends Monster {
     private static final double TARGET_SCAN_RANGE = 100.0D;
     private static final double BASE_SPEED = 0.32D;
     private static final double DIRECT_FOLDED_RANGE = 24.0D;
+    private static final double[] FOLDED_DESTINATION_OFFSETS = {
+            0.0D, 0.25D, -0.25D, 0.5D, -0.5D, 0.75D, -0.75D, 1.0D, -1.0D
+    };
     private static final double DASH_SPEED = 0.75D;
     private static final double DASH_DISTANCE = 15.0D;
     private static final int LEAP_TICKS = 34;
@@ -349,13 +352,14 @@ public class SpringLoadedOldManEntity extends Monster {
             return;
         }
         double speed = this.getFold() > 0.5F ? 0.6D : 1.0D;
-        if (this.foldLatch && this.canWalkFoldedDirectlyTo(player)) {
+        Vec3 foldedDestination = this.foldLatch ? this.findFoldedDirectDestination(player) : null;
+        if (foldedDestination != null) {
             // Wide mobs otherwise get centered on path nodes and routed around
             // a two-block opening even when their actual box fits between its
-            // columns. Steer to the exact target only after validating the
-            // complete folded route and its supporting floors.
+            // columns. Use the closest validated destination beside the player
+            // rather than requiring the player to stand at a perfect alignment.
             this.getNavigation().stop();
-            this.getMoveControl().setWanted(player.getX(), player.getY(), player.getZ(), speed);
+            this.getMoveControl().setWanted(foldedDestination.x, foldedDestination.y, foldedDestination.z, speed);
         } else if (this.tickCount % 10 == 0 || this.getNavigation().isDone()) {
             this.getNavigation().moveTo(player, speed);
         }
@@ -548,20 +552,42 @@ public class SpringLoadedOldManEntity extends Monster {
         return false;
     }
 
-    private boolean canWalkFoldedDirectlyTo(Player player) {
+    @Nullable
+    private Vec3 findFoldedDirectDestination(Player player) {
         if (!this.onGround) {
-            return false;
+            return null;
         }
         double dx = player.getX() - this.getX();
         double dy = player.getY() - this.getY();
         double dz = player.getZ() - this.getZ();
         double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (horizontal < 1.0E-8D || horizontal > DIRECT_FOLDED_RANGE + 1.0D
+                || Math.abs(dy) > TRAVERSAL_STEP_HEIGHT + 0.001D) {
+            return null;
+        }
+        double perpendicularX = -dz / horizontal;
+        double perpendicularZ = dx / horizontal;
+        for (double offset : FOLDED_DESTINATION_OFFSETS) {
+            Vec3 candidate = player.position().add(
+                    perpendicularX * offset, 0.0D, perpendicularZ * offset);
+            if (this.canWalkFoldedRoute(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private boolean canWalkFoldedRoute(Vec3 target) {
+        double dx = target.x - this.getX();
+        double dy = target.y - this.getY();
+        double dz = target.z - this.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
         if (horizontal < 1.0E-8D || horizontal > DIRECT_FOLDED_RANGE
                 || Math.abs(dy) > TRAVERSAL_STEP_HEIGHT + 0.001D) {
             return false;
         }
-        double lowY = Math.min(this.getY(), player.getY());
-        double highY = Math.max(this.getY(), player.getY());
+        double lowY = Math.min(this.getY(), target.y);
+        double highY = Math.max(this.getY(), target.y);
         int steps = Math.max(1, Mth.ceil(horizontal / 0.35D));
         for (int i = 0; i <= steps; i++) {
             double progress = (double) i / (double) steps;
