@@ -371,19 +371,19 @@ public final class DivingArmorGameTests {
                 return;
             }
             player.setYRot(180.0F);
-            Map<BlockPos, Integer> turnedBeam = DivingSpotlight.computeBeam(level,
-                    player.getEyePosition(), player.getViewVector(1.0F), player);
-            if (!check(helper, !turnedBeam.isEmpty(), "The turned spotlight beam was empty", player)) {
-                return;
-            }
-            BlockPos turned = turnedBeam.keySet().iterator().next();
-            BlockState turnedOriginal = level.getBlockState(turned);
             player.tickCount = 2; // The next real tick is divisible by three.
             tickRealPlayer(player, base, 0.0D);
-            if (!check(helper, turned.equals(DivingSpotlight.getTrackedPosition(player))
+            // The service intentionally computes from the post-tick eye position.
+            Map<BlockPos, Integer> turnedBeam = DivingSpotlight.computeBeam(level,
+                    player.getEyePosition(), player.getViewVector(1.0F), player);
+            BlockPos turned = DivingSpotlight.getTrackedPosition(player);
+            BlockState turnedOriginal = originalBlocks.get(turned);
+            if (!check(helper, turned != null && turnedOriginal != null && !turned.equals(expected)
+                            && !turnedBeam.isEmpty() && turned.equals(turnedBeam.keySet().iterator().next())
                             && level.getBlockState(turned).is(Blocks.LIGHT)
                             && level.getBlockState(expected).equals(original),
-                    "A real player tick did not move the beam and restore its old light", player)) {
+                    "A real player tick did not move the beam and restore its old light: tracked="
+                            + turned + ", expected=" + turnedBeam.keySet(), player)) {
                 return;
             }
             DivingSpotlight.toggle(player);
