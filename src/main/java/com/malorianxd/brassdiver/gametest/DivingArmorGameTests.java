@@ -391,7 +391,10 @@ public final class DivingArmorGameTests {
                             && DivingSpotlight.getTrackedPosition(player) == null
                             && level.getBlockState(expected).equals(original)
                             && level.getBlockState(turned).equals(turnedOriginal),
-                    "Disabling the spotlight did not restore the original water blocks", player)) {
+                    "Disabling the spotlight did not restore the original water blocks; enabled="
+                            + DivingArmorData.isSpotlightEnabled(helmet) + ", tracked="
+                            + DivingSpotlight.getTrackedPosition(player) + ", differences="
+                            + blockDifferences(level, originalBlocks), player)) {
                 return;
             }
 
@@ -531,6 +534,21 @@ public final class DivingArmorGameTests {
                                       Map<BlockPos, BlockState> originalBlocks) {
         originalBlocks.putIfAbsent(pos, level.getBlockState(pos));
         level.setBlock(pos, state, 3);
+    }
+
+    private static String blockDifferences(ServerLevel level, Map<BlockPos, BlockState> originalBlocks) {
+        StringBuilder differences = new StringBuilder();
+        for (Map.Entry<BlockPos, BlockState> entry : originalBlocks.entrySet()) {
+            BlockState current = level.getBlockState(entry.getKey());
+            if (!current.equals(entry.getValue())) {
+                if (differences.length() > 0) {
+                    differences.append("; ");
+                }
+                differences.append(entry.getKey()).append(" actual=").append(current)
+                        .append(" expected=").append(entry.getValue());
+            }
+        }
+        return differences.length() == 0 ? "none" : differences.toString();
     }
 
     private static LootContext lootContext(GameTestHelper helper, BrassDiverEntity diver,
