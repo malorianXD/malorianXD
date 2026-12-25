@@ -340,8 +340,8 @@ public final class DivingArmorGameTests {
     public static void divingSpotlightPlacesAndRestoresLight(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = null;
-        Map<BlockPos, BlockState> originalBlocks = new HashMap<>();
-        Map<BlockPos, BlockState> preLightBlocks = new HashMap<>();
+        Map<BlockPos, BlockState> originalBlocks = new HashMap<>(); // Restored after the test.
+        Map<BlockPos, BlockState> preLightBlocks = new HashMap<>(); // Water before any spotlight.
         try {
             BlockPos base = helper.absolutePos(new BlockPos(17, 2, 17));
             player = spawnServerPlayer(helper, base);
@@ -394,7 +394,8 @@ public final class DivingArmorGameTests {
             if (!check(helper, !DivingArmorData.isSpotlightEnabled(helmet)
                             && DivingSpotlight.getTrackedPosition(player) == null
                             && level.getBlockState(expected).equals(original)
-                            && level.getBlockState(turned).equals(turnedOriginal),
+                            && level.getBlockState(turned).equals(turnedOriginal)
+                            && blocksMatch(level, preLightBlocks),
                     "Disabling the spotlight did not restore the original water blocks; enabled="
                             + DivingArmorData.isSpotlightEnabled(helmet) + ", tracked="
                             + DivingSpotlight.getTrackedPosition(player) + ", differences="
@@ -407,8 +408,10 @@ public final class DivingArmorGameTests {
             player.tickCount = 2;
             tickRealPlayer(player, base, 0.0D);
             if (!check(helper, DivingSpotlight.getTrackedPosition(player) == null
-                            && level.getBlockState(turned).equals(turnedOriginal),
-                    "Removing the helmet did not clear its dynamic light", player)) {
+                            && level.getBlockState(turned).equals(turnedOriginal)
+                            && blocksMatch(level, preLightBlocks),
+                    "Removing the helmet did not clear its dynamic light: "
+                            + blockDifferences(level, preLightBlocks), player)) {
                 return;
             }
         } finally {
@@ -538,6 +541,15 @@ public final class DivingArmorGameTests {
                                       Map<BlockPos, BlockState> originalBlocks) {
         originalBlocks.putIfAbsent(pos, level.getBlockState(pos));
         level.setBlock(pos, state, 3);
+    }
+
+    private static boolean blocksMatch(ServerLevel level, Map<BlockPos, BlockState> expectedBlocks) {
+        for (Map.Entry<BlockPos, BlockState> entry : expectedBlocks.entrySet()) {
+            if (!level.getBlockState(entry.getKey()).equals(entry.getValue())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String blockDifferences(ServerLevel level, Map<BlockPos, BlockState> originalBlocks) {
