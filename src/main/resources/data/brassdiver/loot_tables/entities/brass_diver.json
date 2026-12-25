@@ -49,7 +49,7 @@
           "name": "brassdiver:air_tank",
           "weight": 1,
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{Air:1200}" }
+            { "function": "minecraft:set_nbt", "tag": "{Air:14400}" }
           ]
         },
         {
@@ -57,7 +57,7 @@
           "name": "brassdiver:air_tank",
           "weight": 1,
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{Air:900}" }
+            { "function": "minecraft:set_nbt", "tag": "{Air:10800}" }
           ]
         },
         {
@@ -65,7 +65,7 @@
           "name": "brassdiver:air_tank",
           "weight": 1,
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{Air:600}" }
+            { "function": "minecraft:set_nbt", "tag": "{Air:7200}" }
           ]
         },
         {
@@ -73,7 +73,7 @@
           "name": "brassdiver:air_tank",
           "weight": 1,
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{Air:300}" }
+            { "function": "minecraft:set_nbt", "tag": "{Air:3600}" }
           ]
         }
       ]

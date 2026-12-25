@@ -4,9 +4,11 @@ import com.malorianxd.brassdiver.util.DivingArmorService;
 import com.malorianxd.brassdiver.util.DivingSpotlight;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -28,6 +30,13 @@ public final class DivingArmorEvents {
     public static void afterPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
             DivingArmorService.afterPlayerTick(player);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamage(LivingDamageEvent event) {
+        if (!event.isCanceled() && event.getEntity() instanceof ServerPlayer player) {
+            DivingArmorService.consumeDamageAir(player, event.getAmount());
         }
     }
 

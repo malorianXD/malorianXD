@@ -19,6 +19,10 @@ import java.util.UUID;
 public final class DivingArmorService {
     public static final double SINK_PER_PIECE = 0.010D;
     public static final double MAX_SINK_SPEED = 0.32D;
+    /** Total units used per submerged tick while sprinting (four times calm). */
+    public static final int SPRINT_AIR_PER_TICK = 4;
+    /** Reserve units removed per final damage point; every hit costs at least one second. */
+    public static final int DAMAGE_AIR_PER_POINT = 20;
     private static final Map<UUID, Integer> TANK_AIR_TICKS = new HashMap<>();
 
     private DivingArmorService() {
@@ -32,13 +36,22 @@ public final class DivingArmorService {
         }
         applySinking(player);
         ItemStack chest = DivingArmorData.equippedChest(player);
-        if (chest == null || DivingArmorData.getTotalAir(chest) <= 0 || !needsTankAir(player)) {
+        if (chest == null || DivingArmorData.getTotalAir(chest) <= 0) {
+            return;
+        }
+        if (!needsTankAir(player)) {
+            // Exertion is an action cost, not a calm land-based timer. It still
+            // consumes reserve above water, without touching vanilla's bubble bar.
+            if (player.isSprinting()) {
+                DivingArmorData.consumeAir(chest, SPRINT_AIR_PER_TICK);
+            }
             return;
         }
         // Vanilla decreases air later in this same tick. Compensate that decrease,
         // then undo any no-decrease case after the tick; this neither drains nor
         // refills the vanilla bubble bar while charged.
-        if (DivingArmorData.consumeAir(chest, 1) > 0) {
+        int requestedAir = airCostForTick(player);
+        if (DivingArmorData.consumeAir(chest, requestedAir) > 0) {
             int previousAir = player.getAirSupply();
             TANK_AIR_TICKS.put(player.getUUID(), previousAir);
             // Adding one at -20 would make vanilla decrease back to -20 and drown.
@@ -54,6 +67,35 @@ public final class DivingArmorService {
             player.setAirSupply(previousAir);
         }
         DivingSpotlight.update(player);
+    }
+
+    public static int airCostForTick(Player player) {
+        return player.isSprinting() ? SPRINT_AIR_PER_TICK : 1;
+    }
+
+    /**
+     * Applies the reserve cost of a real, final damage event. Periodic breathing
+     * remains underwater-only; an impact can damage the suit reserve anywhere.
+     */
+    public static int consumeDamageAir(ServerPlayer player, float damage) {
+        if (!player.isAlive() || player.isSpectator() || player.isCreative()
+                || !Float.isFinite(damage) || damage <= 0.0F) {
+            return 0;
+        }
+        ItemStack chest = DivingArmorData.equippedChest(player);
+        if (chest == null) {
+            return 0;
+        }
+        return DivingArmorData.consumeAir(chest, damageAirCost(damage));
+    }
+
+    public static int damageAirCost(float damage) {
+        if (!Float.isFinite(damage) || damage <= 0.0F) {
+            return 0;
+        }
+        long scaled = (long) Math.ceil(damage * DAMAGE_AIR_PER_POINT);
+        int maximum = DivingArmorData.TANK_CAPACITY_TICKS * DivingArmorData.TANK_SLOTS;
+        return (int) Math.max(DAMAGE_AIR_PER_POINT, Math.min(maximum, scaled));
     }
 
     public static void applySinking(ServerPlayer player) {

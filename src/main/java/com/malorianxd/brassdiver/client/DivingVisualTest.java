@@ -49,7 +49,7 @@ public final class DivingVisualTest {
             BrassDiverMod.MOD_ID, "textures/models/armor/diving_suit_layer_1.png");
     private static final ResourceLocation LAYER_2 = new ResourceLocation(
             BrassDiverMod.MOD_ID, "textures/models/armor/diving_suit_layer_2.png");
-    private static final String[] NAMES = {"armor", "tank-menu", "tank-tooltip"};
+    private static final String[] NAMES = {"armor", "sonar", "tank-menu", "tank-tooltip"};
 
     private static Screen activeScreen;
     private static int stage;
@@ -112,8 +112,9 @@ public final class DivingVisualTest {
         captured = false;
         activeScreen = switch (newStage) {
             case 0 -> new ArmorScreen();
-            case 1 -> createTankScreen();
-            case 2 -> new TooltipScreen();
+            case 1 -> new SonarScreen();
+            case 2 -> createTankScreen();
+            case 3 -> new TooltipScreen();
             default -> throw new IllegalArgumentException("Unknown visual stage " + newStage);
         };
         minecraft.setScreen(activeScreen);
@@ -126,7 +127,7 @@ public final class DivingVisualTest {
         ItemStack full = new ItemStack(ModItems.AIR_TANK.get());
         ItemStack partial = new ItemStack(ModItems.AIR_TANK.get());
         DivingArmorData.setAir(full, DivingArmorData.TANK_CAPACITY_TICKS);
-        DivingArmorData.setAir(partial, 600);
+        DivingArmorData.setAir(partial, DivingArmorData.TANK_CAPACITY_TICKS / 4);
         DivingArmorData.setTank(chest, 0, full);
         DivingArmorData.setTank(chest, 1, partial);
         inventory.setItem(9, new ItemStack(ModItems.AIR_TANK.get()));
@@ -257,6 +258,29 @@ public final class DivingVisualTest {
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
             Lighting.setupFor3DItems();
+        }
+    }
+
+    private static final class SonarScreen extends Screen {
+        private final ItemStack sonar = new ItemStack(ModItems.SONAR.get());
+
+        private SonarScreen() {
+            super(Component.literal("Brass Diver impulse sonar render smoke"));
+        }
+
+        @Override
+        public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+            this.renderBackground(poseStack);
+            this.font.draw(poseStack, "Sonar - actual 3D item model and atlas", 20, 18, 0xE7C66A);
+            Minecraft minecraft = Minecraft.getInstance();
+            int x = this.width / 2 - 8;
+            int y = this.height / 2 - 8;
+            minecraft.getItemRenderer().renderAndDecorateFakeItem(this.sonar, x, y);
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(this.sonar.getHoverName());
+            this.sonar.getItem().appendHoverText(this.sonar, null, tooltip, TooltipFlag.Default.NORMAL);
+            this.renderComponentTooltip(poseStack, tooltip, x + 28, y - 12);
+            super.render(poseStack, mouseX, mouseY, partialTick);
         }
     }
 

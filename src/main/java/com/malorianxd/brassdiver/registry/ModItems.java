@@ -30,6 +30,13 @@ public final class ModItems {
                     .tab(BrassDiverMod.CREATIVE_TAB))
     );
 
+    public static final RegistryObject<Item> SONAR = ITEMS.register(
+            "sonar",
+            () -> new SonarItem(new Item.Properties()
+                    .stacksTo(1)
+                    .tab(BrassDiverMod.CREATIVE_TAB))
+    );
+
     public static final RegistryObject<Item> HELMET_SPOTLIGHT = ITEMS.register(
             "helmet_spotlight",
             () -> new Item(new Item.Properties()

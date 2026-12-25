@@ -35,6 +35,7 @@ jobs:
           jar tf "$jar_file" | grep -E 'META-INF/mods.toml|assets/brassdiver/(textures/entity/brass_diver.png|textures/entity/brass_diver_eyes.png|sounds.json)|com/malorianxd/brassdiver/(BrassDiverMod.class|spawner/BrassDiverDirectorSpawner.class|client/renderer/BrassDiverEyesLayer.class)'
           jar tf "$jar_file" | grep -E 'assets/brassdiver/(textures/entity/broken_spear.png|textures/entity/broken_spear_eyes.png|models/item/broken_spear_spawn_egg.json|models/item/broken_spool.json)|data/brassdiver/loot_tables/entities/broken_spear.json|com/malorianxd/brassdiver/(entity/CorruptedBrassDiverEntity.class|client/renderer/CorruptedBrassDiverRenderer.class)'
           jar tf "$jar_file" | grep -E 'assets/brassdiver/(models/item/harpoon_gun.json|textures/item/harpoon_gun_atlas.png|textures/item/broken_spool.png)|data/brassdiver/recipes/harpoon_gun.json|com/malorianxd/brassdiver/(item/HarpoonGunItem.class|entity/PlayerHarpoonEntity.class|client/renderer/PlayerHarpoonRenderer.class)'
+          jar tf "$jar_file" | grep -E 'assets/brassdiver/(models/item/sonar.json|textures/item/sonar_atlas.png|sounds/sonar_ping.ogg)|data/brassdiver/recipes/sonar.json|com/malorianxd/brassdiver/(item/SonarItem.class|util/SonarService.class|network/SonarPulsePacket.class|client/SonarClientPulse.class)'
           jar tf "$jar_file" | grep -E 'assets/brassdiver/(textures/models/armor/diving_suit_layer_1.png|textures/models/armor/diving_suit_layer_2.png|textures/gui/diving_tanks.png|models/item/diving_helmet.json|models/item/air_tank.json)|data/brassdiver/recipes/(air_tank.json|helmet_spotlight.json|diving_helmet.json|diving_chestplate.json|diving_leggings.json|diving_boots.json)|com/malorianxd/brassdiver/(item/DivingArmorItem.class|item/AirTankItem.class|menu/DivingTankMenu.class|util/DivingArmorService.class|util/DivingSpotlight.class|client/DivingInventoryButton.class)'
           jar tf "$jar_file" | grep -E 'assets/brassdiver/(textures/entity/spring_loaded_old_man.png|textures/entity/spring_loaded_old_man_eyes.png|models/item/spring_loaded_old_man_spawn_egg.json|sounds/spring_loaded_old_man/tick_ambient.ogg)|data/brassdiver/loot_tables/entities/spring_loaded_old_man.json|com/malorianxd/brassdiver/(entity/SpringLoadedOldManEntity.class|spawner/SpringLoadedOldManDirector.class|client/model/SpringLoadedOldManModel.class|client/renderer/SpringLoadedOldManRenderer.class)'
           jar tf "$jar_file" | grep -E 'brassdiver.(mixins.json|refmap.json)|com/malorianxd/brassdiver/client/mixin/HumanoidModelMixin.class'
@@ -171,7 +172,7 @@ jobs:
             exit "$status"
           fi
           grep -q 'BRASSDIVER_VISUAL_SUCCESS' visual-client.log
-          for image in armor tank-menu tank-tooltip; do
+          for image in armor sonar tank-menu tank-tooltip; do
             test -s "run/visual-client/visual-test/$image.png"
           done
 

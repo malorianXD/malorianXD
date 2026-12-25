@@ -13,6 +13,7 @@ import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.function.Supplier;
@@ -43,10 +44,19 @@ public final class ModNetwork {
                 .decoder(OpenTankMenuPacket::new)
                 .consumerMainThread(OpenTankMenuPacket::handle)
                 .add();
+        CHANNEL.messageBuilder(SonarPulsePacket.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SonarPulsePacket::encode)
+                .decoder(SonarPulsePacket::new)
+                .consumerMainThread(SonarPulsePacket::handle)
+                .add();
     }
 
     public static void sendToServer(Object packet) {
         CHANNEL.sendToServer(packet);
+    }
+
+    public static void sendToPlayer(ServerPlayer player, Object packet) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
     }
 
     public static final class ToggleSpotlightPacket {

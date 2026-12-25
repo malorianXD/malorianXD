@@ -184,5 +184,13 @@
     "sounds": [
       { "name": "brassdiver:spring_loaded_old_man/death", "volume": 1.0, "pitch": 0.52, "attenuation_distance": 48, "stream": true }
     ]
+  },
+  "sonar_ping": {
+    "category": "player",
+    "subtitle": "subtitles.brassdiver.sonar_ping",
+    "sounds": [
+      { "name": "brassdiver:sonar_ping", "volume": 1.0, "pitch": 1.0, "attenuation_distance": 64 },
+      { "name": "brassdiver:brass_diver/valve", "volume": 0.22, "pitch": 1.8, "attenuation_distance": 64 }
+    ]
   }
 }

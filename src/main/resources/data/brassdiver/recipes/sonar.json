@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CPC",
+    "IGI"
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "P": { "item": "minecraft:prismarine_crystals" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "G": { "item": "minecraft:glass" }
+  },
+  "result": {
+    "item": "brassdiver:sonar",
+    "count": 1
+  }
+}

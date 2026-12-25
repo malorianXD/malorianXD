@@ -680,6 +680,29 @@ public class BrassDiverEntity extends Monster {
     }
 
     /**
+     * Sonar is deliberately louder than ordinary footsteps: it bypasses the
+     * noise cooldown and gives the diver a real target, even through walls.
+     * Post-kill retreat remains inviolable.
+     */
+    public void hearSonar(Vec3 noise, @Nullable Player source) {
+        if (this.level.isClientSide || !this.isAlive() || this.isPostKillDespawning()) {
+            return;
+        }
+        this.clearStalk();
+        this.heardNoise = noise;
+        this.noiseInvestigationTicks = 0;
+        this.noiseCooldown = NOISE_COOLDOWN_TICKS;
+        if (source != null && this.isValidStalkPlayer(source)) {
+            this.setTarget(source);
+            this.getNavigation().moveTo(source, 1.15D);
+        } else {
+            this.setTarget(null);
+            this.getNavigation().moveTo(noise.x, noise.y, noise.z, 1.15D);
+        }
+        this.playSound(this.getNoiseSound(), 1.4F, 0.48F);
+    }
+
+    /**
      * Advances one full left/right cycle per two STEP_DISTANCE blocks. Vanilla
      * clamps animationSpeed to 1, which makes a fast, long-legged mob slide;
      * this phase is deliberately uncapped and comes from distance instead.

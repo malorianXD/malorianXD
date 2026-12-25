@@ -53,6 +53,8 @@ public class DivingArmorItem extends ArmorItem {
         if (this.armorSlot == EquipmentSlot.CHEST) {
             tooltip.add(Component.translatable("item.brassdiver.diving_chestplate.tooltip")
                     .withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("item.brassdiver.air_tank.usage")
+                    .withStyle(ChatFormatting.GRAY));
         } else if (this.armorSlot == EquipmentSlot.HEAD) {
             tooltip.add(Component.translatable("item.brassdiver.diving_helmet.tooltip")
                     .withStyle(ChatFormatting.GRAY));

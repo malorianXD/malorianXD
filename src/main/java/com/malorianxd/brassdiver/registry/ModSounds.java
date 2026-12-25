@@ -25,6 +25,7 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> HARPOON_HIT = register("brass_diver.harpoon_hit");
     public static final RegistryObject<SoundEvent> CHAIN_STRAIN = register("brass_diver.chain_strain");
     public static final RegistryObject<SoundEvent> VALVE = register("brass_diver.valve");
+    public static final RegistryObject<SoundEvent> SONAR_PING = register("sonar_ping");
     public static final RegistryObject<SoundEvent> CORRUPTED_AMBIENT = register("corrupted_ambient");
     public static final RegistryObject<SoundEvent> CORRUPTED_STEP = register("corrupted_step");
     public static final RegistryObject<SoundEvent> CORRUPTED_HURT = register("corrupted_hurt");

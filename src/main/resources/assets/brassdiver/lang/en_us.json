@@ -48,5 +48,14 @@
   "container.brassdiver.tank_charge": "Tank %s: %s / %s s",
   "button.brassdiver.tanks": "Tanks",
   "key.brassdiver.spotlight": "Toggle Diving Spotlight",
-  "key.categories.brassdiver": "Brass Diver"
+  "key.categories.brassdiver": "Brass Diver",
+  "item.brassdiver.sonar": "Impulse Sonar",
+  "item.brassdiver.sonar.tooltip": "Right-click: one blind 2-second echo pulse",
+  "item.brassdiver.sonar.cost": "Uses %s s air · %s s cooldown · %s block snapshot",
+  "item.brassdiver.sonar.warning": "The ping alerts divers through walls",
+  "item.brassdiver.air_tank.usage": "Calm: 12 min · Sprint: 4× · Hits and sonar use extra reserve",
+  "message.brassdiver.sonar.cooldown": "The sonar is still recharging",
+  "message.brassdiver.sonar.no_chest": "Equip the diving chestplate with an air tank",
+  "message.brassdiver.sonar.not_enough_air": "The sonar needs 12 seconds of tank reserve",
+  "subtitles.brassdiver.sonar_ping": "A loud sonar ping echoes through the darkness"
 }

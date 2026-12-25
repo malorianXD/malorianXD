@@ -14,7 +14,8 @@ import javax.annotation.Nullable;
 
 /** NBT layout and server-side operations shared by armor, tanks and the HUD. */
 public final class DivingArmorData {
-    public static final int TANK_CAPACITY_TICKS = 1200;
+    /** Twelve minutes at the calm one-unit-per-tick underwater rate. */
+    public static final int TANK_CAPACITY_TICKS = 14400;
     public static final int TANK_SLOTS = 2;
     public static final String AIR_TAG = "Air";
     public static final String TANKS_TAG = "DivingTanks";

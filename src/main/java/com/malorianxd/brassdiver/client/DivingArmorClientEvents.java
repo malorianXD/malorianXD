@@ -54,5 +54,10 @@ public final class DivingArmorClientEvents {
         public static void inventoryInit(ScreenEvent.Init.Post event) {
             DivingInventoryButton.inventoryButton(event);
         }
+
+        @SubscribeEvent
+        public static void inventoryRender(ScreenEvent.Render.Pre event) {
+            DivingInventoryButton.positionButton(event.getScreen());
+        }
     }
 }

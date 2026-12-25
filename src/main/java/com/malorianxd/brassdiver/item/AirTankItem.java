@@ -54,6 +54,8 @@ public class AirTankItem extends Item {
                 .withStyle(seconds > 0 ? ChatFormatting.AQUA : ChatFormatting.RED));
         tooltip.add(Component.translatable("item.brassdiver.air_tank.refill_hint")
                 .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.brassdiver.air_tank.usage")
+                .withStyle(ChatFormatting.GRAY));
     }
 
     @Override

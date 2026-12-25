@@ -2,12 +2,15 @@ package com.malorianxd.brassdiver.gametest;
 
 import com.malorianxd.brassdiver.BrassDiverMod;
 import com.malorianxd.brassdiver.entity.BrassDiverEntity;
+import com.malorianxd.brassdiver.entity.CorruptedBrassDiverEntity;
 import com.malorianxd.brassdiver.menu.DivingTankMenu;
+import com.malorianxd.brassdiver.network.SonarPulsePacket;
 import com.malorianxd.brassdiver.registry.ModEntities;
 import com.malorianxd.brassdiver.registry.ModItems;
 import com.malorianxd.brassdiver.util.DivingArmorData;
 import com.malorianxd.brassdiver.util.DivingArmorService;
 import com.malorianxd.brassdiver.util.DivingSpotlight;
+import com.malorianxd.brassdiver.util.SonarService;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -35,7 +38,9 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -102,10 +107,13 @@ public final class DivingArmorGameTests {
         DivingArmorData.setAir(partial, 600);
         DivingArmorData.setTank(chest, 0, full);
         DivingArmorData.setTank(chest, 1, partial);
-        if (!check(helper, DivingArmorData.getAir(full) == 1200
-                        && DivingArmorData.getTotalAir(chest) == 1800,
+        if (!check(helper, DivingArmorData.getAir(full) == DivingArmorData.TANK_CAPACITY_TICKS
+                        && DivingArmorData.getTotalAir(chest)
+                        == DivingArmorData.TANK_CAPACITY_TICKS + 600,
                 "Tank charge was not clamped or both slots were not read", player)
-                || !check(helper, DivingArmorData.consumeAir(chest, 1300) == 1300
+                || !check(helper, DivingArmorData.consumeAir(chest,
+                        DivingArmorData.TANK_CAPACITY_TICKS + 100)
+                        == DivingArmorData.TANK_CAPACITY_TICKS + 100
                         && DivingArmorData.getAir(DivingArmorData.getTank(chest, 0)) == 0
                         && DivingArmorData.getAir(DivingArmorData.getTank(chest, 1)) == 500,
                         "Air did not consume from slot 0 and then slot 1", player)
@@ -157,7 +165,7 @@ public final class DivingArmorGameTests {
         ModItems.AIR_TANK.get().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.WATER_BUCKET));
         ModItems.AIR_TANK.get().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-        if (!check(helper, DivingArmorData.getAir(tank) == 1200
+        if (!check(helper, DivingArmorData.getAir(tank) == DivingArmorData.TANK_CAPACITY_TICKS
                         && player.getItemInHand(InteractionHand.OFF_HAND).is(Items.WATER_BUCKET),
                 "Refilling a full tank consumed an extra water bucket", player)
                 || !check(helper, DivingArmorService.nextSinkingY(0.0D, 0) == 0.0D
@@ -203,17 +211,34 @@ public final class DivingArmorGameTests {
             player.setAirSupply(compensatedAir - 1); // Ordinary vanilla decrease.
             DivingArmorService.afterPlayerTick(player);
             if (!check(helper, player.getAirSupply() == 250
-                            && DivingArmorData.getTotalAir(chest) == 1199,
+                            && DivingArmorData.getTotalAir(chest)
+                            == DivingArmorData.TANK_CAPACITY_TICKS - 1,
                     "A normal vanilla air tick was not compensated exactly once", player)) {
                 return;
             }
             DivingArmorService.beforeLivingTick(player);
             DivingArmorService.afterPlayerTick(player); // Respiration/no-decrease branch.
             if (!check(helper, player.getAirSupply() == 250
-                            && DivingArmorData.getTotalAir(chest) == 1198,
+                            && DivingArmorData.getTotalAir(chest)
+                            == DivingArmorData.TANK_CAPACITY_TICKS - 2,
                     "A no-decrease tick refilled air or consumed the wrong charge", player)) {
                 return;
             }
+            player.setSprinting(true);
+            int beforeSprint = DivingArmorData.getTotalAir(chest);
+            DivingArmorService.beforeLivingTick(player);
+            int sprintCompensatedAir = player.getAirSupply();
+            player.setAirSupply(sprintCompensatedAir - 1); // Ordinary vanilla decrease.
+            DivingArmorService.afterPlayerTick(player);
+            if (!check(helper, DivingArmorData.getTotalAir(chest)
+                            == beforeSprint - DivingArmorService.SPRINT_AIR_PER_TICK
+                            && DivingArmorService.airCostForTick(player)
+                            == DivingArmorService.SPRINT_AIR_PER_TICK,
+                    "Sprinting did not multiply the submerged reserve cost", player)) {
+                return;
+            }
+            player.setSprinting(false);
+
             DivingArmorData.consumeAir(chest, DivingArmorData.TANK_CAPACITY_TICKS);
             player.setAirSupply(240);
             DivingArmorService.beforeLivingTick(player);
@@ -233,20 +258,23 @@ public final class DivingArmorGameTests {
             player.setAirSupply(250);
             tickRealPlayer(player, base, 0.0D);
             if (!check(helper, player.getAirSupply() == 250
-                            && DivingArmorData.getTotalAir(chest) == 1199
+                            && DivingArmorData.getTotalAir(chest)
+                            == DivingArmorData.TANK_CAPACITY_TICKS - 1
                             && player.getHealth() == 20.0F,
                     "A real submerged player tick did not preserve air exactly once", player)) {
                 return;
             }
             tickRealPlayer(player, base, 1.0D); // Feet in water, eyes in air.
             if (!check(helper, player.getAirSupply() == 254
-                            && DivingArmorData.getTotalAir(chest) == 1199,
+                            && DivingArmorData.getTotalAir(chest)
+                            == DivingArmorData.TANK_CAPACITY_TICKS - 1,
                     "Leaving water consumed a tank tick or suppressed vanilla refill", player)) {
                 return;
             }
             tickRealPlayer(player, base, 0.0D);
             if (!check(helper, player.getAirSupply() == 254
-                            && DivingArmorData.getTotalAir(chest) == 1198,
+                            && DivingArmorData.getTotalAir(chest)
+                            == DivingArmorData.TANK_CAPACITY_TICKS - 2,
                     "Entering water used a stale eye-fluid flag", player)) {
                 return;
             }
@@ -313,9 +341,123 @@ public final class DivingArmorGameTests {
     }
 
     @GameTest(template = TEMPLATE, templateNamespace = NAMESPACE, batch = "divingArmorBatch", timeoutTicks = 60)
+    public static void divingDamageConsumesTankReserve(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = null;
+        try {
+            BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
+            player = spawnServerPlayer(helper, base);
+            player.setPos(base.getX() + 0.5D, base.getY(), base.getZ() + 0.5D);
+            player.getAbilities().instabuild = false;
+            ItemStack chest = new ItemStack(ModItems.DIVING_CHESTPLATE.get());
+            ItemStack tank = new ItemStack(ModItems.AIR_TANK.get());
+            DivingArmorData.setAir(tank, DivingArmorData.TANK_CAPACITY_TICKS);
+            DivingArmorData.setTank(chest, 0, tank);
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+            int before = DivingArmorData.getTotalAir(chest);
+            MinecraftForge.EVENT_BUS.post(new LivingDamageEvent(player, DamageSource.GENERIC, 2.0F));
+            int expectedCost = DivingArmorService.damageAirCost(2.0F);
+            if (!check(helper, expectedCost == 40
+                            && DivingArmorData.getTotalAir(chest) == before - expectedCost,
+                    "Final damage did not consume the action-based tank reserve", player)) {
+                return;
+            }
+            int afterHit = DivingArmorData.getTotalAir(chest);
+            player.setPos(base.getX() + 0.5D, base.getY() + 4.0D, base.getZ() + 0.5D);
+            player.setSprinting(true);
+            int vanillaAir = player.getAirSupply();
+            DivingArmorService.beforeLivingTick(player);
+            DivingArmorService.afterPlayerTick(player);
+            if (!check(helper, DivingArmorData.getTotalAir(chest)
+                            == afterHit - DivingArmorService.SPRINT_AIR_PER_TICK
+                            && player.getAirSupply() == vanillaAir,
+                    "Sprinting above water bypassed its reserve cost or changed vanilla air", player)) {
+                return;
+            }
+            player.setSprinting(false);
+            afterHit = DivingArmorData.getTotalAir(chest);
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            MinecraftForge.EVENT_BUS.post(new LivingDamageEvent(player, DamageSource.GENERIC, 3.0F));
+            if (!check(helper, DivingArmorData.getTotalAir(chest) == afterHit,
+                    "Damage drained a tank that was no longer equipped", player)) {
+                return;
+            }
+        } finally {
+            if (player != null) {
+                DivingArmorService.clearPlayer(player);
+                level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, templateNamespace = NAMESPACE, batch = "divingArmorBatch", timeoutTicks = 60)
+    public static void divingSonarPulseAlertsAndConsumesAir(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = null;
+        CorruptedBrassDiverEntity diver = null;
+        try {
+            BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
+            player = spawnServerPlayer(helper, base);
+            player.setPos(base.getX() + 0.5D, base.getY(), base.getZ() + 0.5D);
+            diver = helper.spawnWithNoFreeWill(ModEntities.BROKEN_SPEAR.get(), new BlockPos(8, 2, 2));
+            ItemStack chest = new ItemStack(ModItems.DIVING_CHESTPLATE.get());
+            ItemStack tank = new ItemStack(ModItems.AIR_TANK.get());
+            DivingArmorData.setAir(tank, DivingArmorData.TANK_CAPACITY_TICKS);
+            DivingArmorData.setTank(chest, 0, tank);
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+            ItemStack sonar = new ItemStack(ModItems.SONAR.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, sonar);
+            Vec3 origin = player.position().add(0.0D, 0.35D, 0.0D);
+            List<SonarPulsePacket.Echo> echoes = SonarService.collectEchoes(level, origin);
+            final CorruptedBrassDiverEntity targetDiver = diver;
+            boolean foundCorrupted = echoes.stream().anyMatch(echo -> echo.corrupted
+                    && Math.abs(echo.x - targetDiver.getX()) < 0.001D
+                    && Math.abs(echo.z - targetDiver.getZ()) < 0.001D);
+            if (!check(helper, foundCorrupted,
+                    "The sonar snapshot did not contain the corrupted diver", diver)) {
+                return;
+            }
+            SonarService.PingResult result = SonarService.ping(player, sonar);
+            if (!check(helper, result == SonarService.PingResult.SUCCESS
+                            && DivingArmorData.getTotalAir(chest)
+                            == DivingArmorData.TANK_CAPACITY_TICKS - SonarService.AIR_COST
+                            && diver.getTarget() == player,
+                    "Sonar did not charge its air cost and acoustically alert the diver", diver)) {
+                return;
+            }
+            int afterPing = DivingArmorData.getTotalAir(chest);
+            if (!check(helper, SonarService.ping(player, sonar) == SonarService.PingResult.COOLDOWN
+                            && DivingArmorData.getTotalAir(chest) == afterPing,
+                    "Sonar cooldown allowed a second charged impulse", diver)) {
+                return;
+            }
+            player.getCooldowns().removeCooldown(ModItems.SONAR.get());
+            DivingArmorData.consumeAir(chest, DivingArmorData.TANK_CAPACITY_TICKS);
+            if (!check(helper, SonarService.ping(player, sonar)
+                            == SonarService.PingResult.NOT_ENOUGH_AIR
+                            && DivingArmorData.getTotalAir(chest) == 0,
+                    "An empty tank powered a sonar impulse", diver)) {
+                return;
+            }
+        } finally {
+            if (player != null) {
+                DivingArmorService.clearPlayer(player);
+                level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            }
+            if (diver != null) {
+                diver.discard();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, templateNamespace = NAMESPACE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void divingRecipesAreLoaded(GameTestHelper helper) {
         Map<ResourceLocation, Item> recipes = new HashMap<>();
         recipes.put(new ResourceLocation(BrassDiverMod.MOD_ID, "air_tank"), ModItems.AIR_TANK.get());
+        recipes.put(new ResourceLocation(BrassDiverMod.MOD_ID, "sonar"), ModItems.SONAR.get());
+        recipes.put(new ResourceLocation(BrassDiverMod.MOD_ID, "harpoon_gun"), ModItems.HARPOON_GUN.get());
         recipes.put(new ResourceLocation(BrassDiverMod.MOD_ID, "helmet_spotlight"),
                 ModItems.HELMET_SPOTLIGHT.get());
         recipes.put(new ResourceLocation(BrassDiverMod.MOD_ID, "diving_helmet"),
@@ -478,14 +620,14 @@ public final class DivingArmorGameTests {
                     continue;
                 }
                 int air = DivingArmorData.getAir(stack);
-                if (air == 1200) {
+                if (air == DivingArmorData.TANK_CAPACITY_TICKS) {
                     fullTanks++;
                     chargeMask |= 1;
-                } else if (air == 900) {
+                } else if (air == DivingArmorData.TANK_CAPACITY_TICKS * 3 / 4) {
                     chargeMask |= 2;
-                } else if (air == 600) {
+                } else if (air == DivingArmorData.TANK_CAPACITY_TICKS / 2) {
                     chargeMask |= 4;
-                } else if (air == 300) {
+                } else if (air == DivingArmorData.TANK_CAPACITY_TICKS / 4) {
                     chargeMask |= 8;
                 } else {
                     helper.fail("A dropped tank had an unexpected charge: " + air, diver);
