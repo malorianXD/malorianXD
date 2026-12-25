@@ -287,6 +287,16 @@ public final class SpringLoadedOldManGameTests {
             setField(oldMan, "dashCooldown", 10_000);
             setField(oldMan, "leapCooldown", 10_000);
             setField(oldMan, "clawCooldown", 10_000);
+            helper.runAtTickTime(1, () -> System.out.println("OLDMAN_TUNNEL_DEBUG start=" + absoluteStart
+                    + ", playerBlock=" + absolutePlayer + ", oldMan=" + oldMan.position()
+                    + ", player=" + player.position() + ", targetUUID=" + oldMan.getTargetUUID()
+                    + ", playerUUID=" + player.getUUID()));
+            helper.runAtTickTime(40, () -> System.out.println("OLDMAN_TUNNEL_DEBUG t40 oldMan="
+                    + oldMan.position() + ", player=" + player.position() + ", target=" + oldMan.getTarget()
+                    + ", delta=" + oldMan.getDeltaMovement() + ", path=" + oldMan.getNavigation().getPath()));
+            helper.runAtTickTime(100, () -> System.out.println("OLDMAN_TUNNEL_DEBUG t100 oldMan="
+                    + oldMan.position() + ", player=" + player.position() + ", target=" + oldMan.getTarget()
+                    + ", delta=" + oldMan.getDeltaMovement() + ", path=" + oldMan.getNavigation().getPath()));
             helper.onEachTick(() -> {
                 if (!helper.getLevel().noCollision(oldMan.getBoundingBox())) {
                     collidingTicks.incrementAndGet();
