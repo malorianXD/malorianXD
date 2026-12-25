@@ -188,7 +188,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "chainMissBatch", timeoutTicks = 60)
     public static void chainMissIsStraightBoundedAndCleanedUp(GameTestHelper helper) {
         clearHarpoonTestEntities(helper);
         // A clear 30-block lane makes this a genuine miss rather than an early
