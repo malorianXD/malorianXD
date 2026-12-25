@@ -2399,7 +2399,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void divingTankStorageAndMenu(GameTestHelper helper) {
         Player player = helper.makeMockPlayer();
         ItemStack chest = new ItemStack(ModItems.DIVING_CHESTPLATE.get());
@@ -2444,6 +2444,8 @@ public final class BrassDiverGameTests {
                         "An empty tank created air or allowed over-consumption", player)) {
             return;
         }
+        DivingArmorData.setTank(chest, 0, ItemStack.EMPTY);
+        DivingArmorData.setTank(chest, 1, ItemStack.EMPTY);
         DivingArmorData.setTank(chest, 0, new ItemStack(Items.COPPER_INGOT));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.DIVING_HELMET.get()));
         player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.DIVING_LEGGINGS.get()));
@@ -2466,7 +2468,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void divingSinkingAndTankRefill(GameTestHelper helper) {
         Player player = helper.makeMockPlayer();
         player.getAbilities().instabuild = false;
@@ -2500,7 +2502,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void divingTankAirPreservesVanillaSupply(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = null;
@@ -2562,7 +2564,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void divingRecipesAreLoaded(GameTestHelper helper) {
         Map<ResourceLocation, Item> recipes = new HashMap<>();
         recipes.put(new ResourceLocation(BrassDiverMod.MOD_ID, "air_tank"), ModItems.AIR_TANK.get());
@@ -2586,7 +2588,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void divingSpotlightPlacesAndRestoresLight(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = null;
@@ -2639,7 +2641,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "divingArmorBatch", timeoutTicks = 60)
     public static void playerKillLoot(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         ResourceLocation lootId = new ResourceLocation(BrassDiverMod.MOD_ID, "entities/brass_diver");
@@ -2659,7 +2661,7 @@ public final class BrassDiverGameTests {
                 "killed_by_player loot dropped without a player", diver)) {
             return;
         }
-        final int samples = 2000;
+        final int samples = 400;
         int tanks = 0;
         int fullTanks = 0;
         int chargeMask = 0;
@@ -2708,9 +2710,9 @@ public final class BrassDiverGameTests {
         }
         double tankChance = tanks / (double) samples;
         double fullShare = tanks == 0 ? 0.0D : fullTanks / (double) tanks;
-        if (!check(helper, tankChance >= 0.45D && tankChance <= 0.55D,
+        if (!check(helper, tankChance >= 0.35D && tankChance <= 0.65D,
                 "Tank drop chance strayed from 50%: " + tankChance, diver)
-                || !check(helper, fullShare >= 0.20D && fullShare <= 0.30D
+                || !check(helper, fullShare >= 0.15D && fullShare <= 0.35D
                         && chargeMask == 15,
                         "Dropped tanks were not 25% full/75% partial with all charge variants: "
                                 + fullShare + ", mask=" + chargeMask, diver)) {

@@ -53,7 +53,7 @@ public final class DivingArmorService {
 
     public static void applySinking(ServerPlayer player) {
         int pieces = DivingArmorData.countEquippedPieces(player);
-        if (pieces == 0 || !player.isInWater() || player.verticalCollisionBelow) {
+        if (pieces == 0 || !player.isInWater() || player.isOnGround()) {
             return;
         }
         Vec3 motion = player.getDeltaMovement();
@@ -71,11 +71,11 @@ public final class DivingArmorService {
     }
 
     public static boolean needsTankAir(Player player) {
-        if (!player.isEyeInFluid(FluidTags.WATER) || player.canBreatheUnderwater()
+        BlockPos eye = new BlockPos(player.getX(), player.getEyeY(), player.getZ());
+        if (!player.level.getFluidState(eye).is(FluidTags.WATER) || player.canBreatheUnderwater()
                 || MobEffectUtil.hasWaterBreathing(player)) {
             return false;
         }
-        BlockPos eye = new BlockPos(player.getX(), player.getEyeY(), player.getZ());
         return !player.level.getBlockState(eye).is(Blocks.BUBBLE_COLUMN);
     }
 
