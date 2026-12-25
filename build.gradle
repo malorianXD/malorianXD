@@ -27,7 +27,8 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'info'
-            property 'forge.enabledGameTestNamespaces', mod_id
+            property 'forge.enabledGameTestNamespaces', System.getProperty('forge.enabledGameTestNamespaces', mod_id)
+            property 'brassdiver.armorTests', System.getProperty('brassdiver.armorTests', 'false')
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
@@ -40,7 +41,9 @@ minecraft {
         server {
             args '--nogui'
         }
-        gameTestServer { }
+        gameTestServer {
+            workingDirectory project.file(System.getProperty('brassdiver.gameTestRunDir', 'run'))
+        }
         data {
             workingDirectory project.file('run-data')
             args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')

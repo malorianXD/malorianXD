@@ -95,22 +95,41 @@ jobs:
 
       - name: Run gameplay GameTests
         run: |
-          mkdir -p run
-          printf 'eula=true\n' > run/eula.txt
-          set +e
-          timeout 300 ./gradlew runGameTestServer --no-daemon > gametest.log 2>&1
-          status=$?
           set -e
-          tail -160 gametest.log
-          if [ "$status" -ne 0 ]; then
-            exit "$status"
-          fi
-          expected_tests=$(grep -R -h '^[[:space:]]*@GameTest(' src/main/java/com/malorianxd/brassdiver/gametest/*.java | wc -l)
-          passed_tests=$(sed -nE 's/.*All ([0-9]+) required tests passed.*/\1/p' gametest.log | tail -n 1)
-          if [ -z "$passed_tests" ] || [ "$passed_tests" -ne "$expected_tests" ]; then
-            echo "Expected all $expected_tests Brass Diver gameplay tests to pass; reported: ${passed_tests:-none}."
-            exit 1
-          fi
+          legacy_expected=$(grep -h '^[[:space:]]*@GameTest(' \
+            src/main/java/com/malorianxd/brassdiver/gametest/BrassDiverGameTests.java \
+            src/main/java/com/malorianxd/brassdiver/gametest/SpringLoadedOldManGameTests.java | wc -l)
+          armor_expected=$(grep -h '^[[:space:]]*@GameTest(' \
+            src/main/java/com/malorianxd/brassdiver/gametest/DivingArmorGameTests.java | wc -l)
+          run_suite() {
+            suite="$1"
+            namespace="$2"
+            armor="$3"
+            expected="$4"
+            work="run/gametest-$suite"
+            log="gametest-$suite.log"
+            mkdir -p "$work"
+            printf 'eula=true\n' > "$work/eula.txt"
+            set +e
+            timeout 300 ./gradlew --no-daemon \
+              -Dforge.enabledGameTestNamespaces="$namespace" \
+              -Dbrassdiver.armorTests="$armor" \
+              -Dbrassdiver.gameTestRunDir="$work" \
+              runGameTestServer > "$log" 2>&1
+            status=$?
+            set -e
+            tail -160 "$log"
+            if [ "$status" -ne 0 ]; then
+              return "$status"
+            fi
+            passed_tests=$(sed -nE 's/.*All ([0-9]+) required tests passed.*/\1/p' "$log" | tail -n 1)
+            if [ -z "$passed_tests" ] || [ "$passed_tests" -ne "$expected" ]; then
+              echo "Expected all $expected $suite gameplay tests to pass; reported: ${passed_tests:-none}."
+              return 1
+            fi
+          }
+          run_suite legacy brassdiver false "$legacy_expected"
+          run_suite armor brassdiver_armor true "$armor_expected"
 
       - name: Smoke test client
         run: |
@@ -150,6 +169,8 @@ jobs:
           sha = os.environ['GITHUB_SHA']
           log_titles = {
               'client-smoke.log': 'Client smoke test failed',
+              'gametest-armor.log': 'Diving armor GameTests failed',
+              'gametest-legacy.log': 'Legacy gameplay GameTests failed',
               'gametest.log': 'Gameplay GameTests failed',
               'server-smoke.log': 'Dedicated server smoke test failed',
               'build-output.log': 'Gradle build failed',
@@ -187,6 +208,8 @@ jobs:
             build-output.log
             server-smoke.log
             gametest.log
+            gametest-legacy.log
+            gametest-armor.log
             client-smoke.log
           if-no-files-found: ignore
           retention-days: 7
