@@ -341,6 +341,7 @@ public final class DivingArmorGameTests {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = null;
         Map<BlockPos, BlockState> originalBlocks = new HashMap<>();
+        Map<BlockPos, BlockState> preLightBlocks = new HashMap<>();
         try {
             BlockPos base = helper.absolutePos(new BlockPos(17, 2, 17));
             player = spawnServerPlayer(helper, base);
@@ -351,6 +352,9 @@ public final class DivingArmorGameTests {
                 for (int z = -13; z <= 13; z++) {
                     setWorldBlock(level, base.offset(x, 1, z), Blocks.WATER.defaultBlockState(), originalBlocks);
                 }
+            }
+            for (BlockPos pos : originalBlocks.keySet()) {
+                preLightBlocks.put(pos, level.getBlockState(pos));
             }
             ItemStack helmet = new ItemStack(ModItems.DIVING_HELMET.get());
             player.setItemSlot(EquipmentSlot.HEAD, helmet);
@@ -377,7 +381,7 @@ public final class DivingArmorGameTests {
             Map<BlockPos, Integer> turnedBeam = DivingSpotlight.computeBeam(level,
                     player.getEyePosition(), player.getViewVector(1.0F), player);
             BlockPos turned = DivingSpotlight.getTrackedPosition(player);
-            BlockState turnedOriginal = originalBlocks.get(turned);
+            BlockState turnedOriginal = preLightBlocks.get(turned);
             if (!check(helper, turned != null && turnedOriginal != null && !turned.equals(expected)
                             && !turnedBeam.isEmpty() && turned.equals(turnedBeam.keySet().iterator().next())
                             && level.getBlockState(turned).is(Blocks.LIGHT)
@@ -394,7 +398,7 @@ public final class DivingArmorGameTests {
                     "Disabling the spotlight did not restore the original water blocks; enabled="
                             + DivingArmorData.isSpotlightEnabled(helmet) + ", tracked="
                             + DivingSpotlight.getTrackedPosition(player) + ", differences="
-                            + blockDifferences(level, originalBlocks), player)) {
+                            + blockDifferences(level, preLightBlocks), player)) {
                 return;
             }
 
