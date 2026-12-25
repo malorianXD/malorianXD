@@ -32,5 +32,21 @@
   "subtitles.brassdiver.spring_loaded_old_man.metal_scrape_crawl": "Iron limbs scrape across the ground",
   "subtitles.brassdiver.spring_loaded_old_man.step_heavy": "A heavy mechanical foot lands",
   "subtitles.brassdiver.spring_loaded_old_man.hurt": "The old iron frame rings and shudders",
-  "subtitles.brassdiver.spring_loaded_old_man.death": "The wind-up mechanism unravels and falls silent"
+  "subtitles.brassdiver.spring_loaded_old_man.death": "The wind-up mechanism unravels and falls silent",
+  "item.brassdiver.air_tank": "Brass Air Tank",
+  "item.brassdiver.helmet_spotlight": "Helmet Spotlight",
+  "item.brassdiver.diving_helmet": "Brass Diving Helmet",
+  "item.brassdiver.diving_chestplate": "Brass Diving Chestplate",
+  "item.brassdiver.diving_leggings": "Brass Diving Leggings",
+  "item.brassdiver.diving_boots": "Brass Diving Boots",
+  "item.brassdiver.air_tank.charge": "Air: %s / %s s",
+  "item.brassdiver.air_tank.refill_hint": "Use in main hand with a water bucket offhand to refill",
+  "item.brassdiver.diving_chestplate.tooltip": "Two tank slots · Inventory → Tanks",
+  "item.brassdiver.diving_helmet.tooltip": "Press G (remappable) to toggle the spotlight",
+  "item.brassdiver.diving_suit.tooltip": "Heavy underwater · Each piece increases sinking",
+  "container.brassdiver.diving_tanks": "Diving Tanks",
+  "container.brassdiver.tank_charge": "Tank %s: %s / %s s",
+  "button.brassdiver.tanks": "Tanks",
+  "key.brassdiver.spotlight": "Toggle Diving Spotlight",
+  "key.categories.brassdiver": "Brass Diver"
 }

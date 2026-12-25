@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "CGC",
+    "CSC"
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "item": "minecraft:glass" },
+    "S": { "item": "brassdiver:helmet_spotlight" }
+  },
+  "result": {
+    "item": "brassdiver:diving_helmet",
+    "count": 1
+  }
+}

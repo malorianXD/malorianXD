@@ -1,7 +1,9 @@
 package com.malorianxd.brassdiver;
 
+import com.malorianxd.brassdiver.network.ModNetwork;
 import com.malorianxd.brassdiver.registry.ModEntities;
 import com.malorianxd.brassdiver.registry.ModItems;
+import com.malorianxd.brassdiver.registry.ModMenus;
 import com.malorianxd.brassdiver.registry.ModSounds;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +29,9 @@ public final class BrassDiverMod {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModEntities.ENTITIES.register(modBus);
         ModItems.ITEMS.register(modBus);
+        ModMenus.register(modBus);
         ModSounds.SOUNDS.register(modBus);
+        ModNetwork.register();
         // Deliberately no SpawnPlacements or biome modifier: the server-side
         // Director Spawner is the only automatic source of Brass Divers.
     }

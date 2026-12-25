@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "CTC",
+    "CGC"
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "item": "minecraft:glass" },
+    "T": { "item": "brassdiver:air_tank" }
+  },
+  "result": {
+    "item": "brassdiver:diving_chestplate",
+    "count": 1
+  }
+}

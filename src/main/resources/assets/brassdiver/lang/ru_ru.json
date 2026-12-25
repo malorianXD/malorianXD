@@ -32,5 +32,21 @@
   "subtitles.brassdiver.spring_loaded_old_man.metal_scrape_crawl": "Железные конечности скребут по земле",
   "subtitles.brassdiver.spring_loaded_old_man.step_heavy": "Тяжёлая механическая ступня опускается на землю",
   "subtitles.brassdiver.spring_loaded_old_man.hurt": "Старый железный каркас звенит и дрожит",
-  "subtitles.brassdiver.spring_loaded_old_man.death": "Заведённый механизм раскручивается и замолкает"
+  "subtitles.brassdiver.spring_loaded_old_man.death": "Заведённый механизм раскручивается и замолкает",
+  "item.brassdiver.air_tank": "Латунный баллон",
+  "item.brassdiver.helmet_spotlight": "Прожектор для шлема",
+  "item.brassdiver.diving_helmet": "Латунный шлем водолаза",
+  "item.brassdiver.diving_chestplate": "Латунный нагрудник водолаза",
+  "item.brassdiver.diving_leggings": "Латунные поножи водолаза",
+  "item.brassdiver.diving_boots": "Латунные сапоги водолаза",
+  "item.brassdiver.air_tank.charge": "Воздух: %s / %s с",
+  "item.brassdiver.air_tank.refill_hint": "Используйте в основной руке с ведром воды во второй, чтобы заправить",
+  "item.brassdiver.diving_chestplate.tooltip": "Два слота для баллонов · Инвентарь → «Баллоны»",
+  "item.brassdiver.diving_helmet.tooltip": "Нажмите G (клавишу можно изменить), чтобы включить прожектор",
+  "item.brassdiver.diving_suit.tooltip": "Тяжёлый под водой · каждая часть усиливает погружение",
+  "container.brassdiver.diving_tanks": "Баллоны водолаза",
+  "container.brassdiver.tank_charge": "Баллон %s: %s / %s с",
+  "button.brassdiver.tanks": "Баллоны",
+  "key.brassdiver.spotlight": "Переключить прожектор шлема",
+  "key.categories.brassdiver": "Латунный водолаз"
 }

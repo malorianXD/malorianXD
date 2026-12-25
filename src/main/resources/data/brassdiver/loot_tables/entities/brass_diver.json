@@ -36,6 +36,60 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:killed_by_player" },
+        { "condition": "minecraft:random_chance", "chance": 0.5 }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "brassdiver:air_tank",
+          "weight": 1,
+          "functions": [
+            { "function": "minecraft:set_nbt", "tag": "{Air:1200}" }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "brassdiver:air_tank",
+          "weight": 1,
+          "functions": [
+            { "function": "minecraft:set_nbt", "tag": "{Air:900}" }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "brassdiver:air_tank",
+          "weight": 1,
+          "functions": [
+            { "function": "minecraft:set_nbt", "tag": "{Air:600}" }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "brassdiver:air_tank",
+          "weight": 1,
+          "functions": [
+            { "function": "minecraft:set_nbt", "tag": "{Air:300}" }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:killed_by_player" }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "brassdiver:helmet_spotlight",
+          "weight": 1
+        }
+      ]
     }
   ]
 }
