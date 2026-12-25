@@ -199,8 +199,8 @@ jobs:
           repo = os.environ['GITHUB_REPOSITORY']
           sha = os.environ['GITHUB_SHA']
           log_titles = {
-              'client-smoke.log': 'Client smoke test failed',
               'visual-client.log': 'Diving armor visual smoke failed',
+              'client-smoke.log': 'Client smoke test failed',
               'gametest-armor.log': 'Diving armor GameTests failed',
               'gametest-legacy.log': 'Legacy gameplay GameTests failed',
               'gametest.log': 'Gameplay GameTests failed',
