@@ -51,13 +51,15 @@ public final class DivingArmorModel {
                     PartPose.offset(1.9F, 12.0F, 0.0F));
         }
         if (details) {
+            // The vanilla hat cube would surround and hide the custom helmet.
+            root.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.offset(0.0F, 0.0F, 0.0F));
             addHelmetDetails(root.getChild("head"));
             addChestDetails(root.getChild("body"));
-            addArmDetails(root.getChild("right_arm"), false);
-            addArmDetails(root.getChild("left_arm"), true);
+            addArmDetails(root.getChild("right_arm"), false, deformation);
+            addArmDetails(root.getChild("left_arm"), true, deformation);
             if (boots) {
-                addBootDetails(root.getChild("right_leg"), false);
-                addBootDetails(root.getChild("left_leg"), true);
+                addBootDetails(root.getChild("right_leg"), false, deformation);
+                addBootDetails(root.getChild("left_leg"), true, deformation);
             }
         }
         return LayerDefinition.create(mesh, 128, 128);
@@ -113,26 +115,30 @@ public final class DivingArmorModel {
                 PartPose.offset(0.0F, 0.0F, 0.0F));
     }
 
-    private static void addArmDetails(PartDefinition arm, boolean left) {
+    private static void addArmDetails(PartDefinition arm, boolean left, float deformation) {
         float x = left ? -1.0F : -3.0F;
+        // Detail cubes must extend beyond the dilated base arm, not sit inside it.
+        CubeDeformation shoulderGrowth = new CubeDeformation(Math.max(0.0F, deformation - 0.45F));
+        CubeDeformation bracerGrowth = new CubeDeformation(deformation + 0.05F);
         arm.addOrReplaceChild(left ? "left_shoulder" : "right_shoulder",
                 CubeListBuilder.create().texOffs(88, 80)
-                        .addBox(x - 0.5F, -2.5F, -2.5F, 5.0F, 3.0F, 5.0F, CubeDeformation.NONE),
+                        .addBox(x - 0.5F, -2.5F, -2.5F, 5.0F, 3.0F, 5.0F, shoulderGrowth),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
         arm.addOrReplaceChild(left ? "left_bracer" : "right_bracer",
                 CubeListBuilder.create().texOffs(88, 96)
-                        .addBox(x, 6.0F, -2.5F, 4.0F, 4.0F, 5.0F, CubeDeformation.NONE),
+                        .addBox(x, 6.0F, -2.5F, 4.0F, 4.0F, 5.0F, bracerGrowth),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
     }
 
-    private static void addBootDetails(PartDefinition leg, boolean left) {
+    private static void addBootDetails(PartDefinition leg, boolean left, float deformation) {
+        CubeDeformation detailGrowth = new CubeDeformation(Math.max(0.0F, deformation - 0.45F));
         leg.addOrReplaceChild(left ? "left_boot_toe" : "right_boot_toe",
                 CubeListBuilder.create().texOffs(0, 112)
-                        .addBox(-2.5F, 10.0F, -4.0F, 5.0F, 3.0F, 3.0F, CubeDeformation.NONE),
+                        .addBox(-2.5F, 10.0F, -4.0F, 5.0F, 3.0F, 3.0F, detailGrowth),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
         leg.addOrReplaceChild(left ? "left_boot_cuff" : "right_boot_cuff",
                 CubeListBuilder.create().texOffs(24, 112)
-                        .addBox(-2.5F, 7.5F, -2.5F, 5.0F, 2.0F, 5.0F, CubeDeformation.NONE),
+                        .addBox(-2.5F, 7.5F, -2.5F, 5.0F, 2.0F, 5.0F, detailGrowth),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
     }
 }

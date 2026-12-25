@@ -4,8 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.effect.MobEffectUtil;
 
@@ -33,16 +35,19 @@ public final class DivingArmorService {
         if (chest == null || DivingArmorData.getTotalAir(chest) <= 0 || !needsTankAir(player)) {
             return;
         }
-        // Vanilla decreases air later in this same tick. Add exactly one to
-        // the current value, then undo any no-decrease case after the tick;
-        // this neither drains nor refills the vanilla bubble bar while charged.
+        // Vanilla decreases air later in this same tick. Compensate that decrease,
+        // then undo any no-decrease case after the tick; this neither drains nor
+        // refills the vanilla bubble bar while charged.
         if (DivingArmorData.consumeAir(chest, 1) > 0) {
-            TANK_AIR_TICKS.put(player.getUUID(), player.getAirSupply());
-            player.setAirSupply(player.getAirSupply() + 1);
+            int previousAir = player.getAirSupply();
+            TANK_AIR_TICKS.put(player.getUUID(), previousAir);
+            // Adding one at -20 would make vanilla decrease back to -20 and drown.
+            // Start at -18 or higher so compensation cannot cross that threshold.
+            player.setAirSupply(Math.max(previousAir + 1, -18));
         }
     }
 
-    /** Runs after vanilla so the temporary +1 air value never reaches the HUD. */
+    /** Runs after vanilla so the temporary air compensation never reaches the HUD. */
     public static void afterPlayerTick(ServerPlayer player) {
         Integer previousAir = TANK_AIR_TICKS.remove(player.getUUID());
         if (previousAir != null && player.getAirSupply() > previousAir) {
@@ -71,11 +76,23 @@ public final class DivingArmorService {
     }
 
     public static boolean needsTankAir(Player player) {
-        BlockPos eye = new BlockPos(player.getX(), player.getEyeY(), player.getZ());
-        if (!player.level.getFluidState(eye).is(FluidTags.WATER) || player.canBreatheUnderwater()
+        // LivingTickEvent runs before Entity.baseTick refreshes isEyeInFluid.
+        // Reproduce its current-world fluid-height check instead of using the
+        // cached, one-tick-old flag, including the surface and boat exceptions.
+        double fluidY = player.getEyeY() - 0.11111111F;
+        if (player.getVehicle() instanceof Boat boat && !boat.isUnderWater()
+                && boat.getBoundingBox().maxY >= fluidY && boat.getBoundingBox().minY <= fluidY) {
+            return false;
+        }
+        BlockPos fluidPos = new BlockPos(player.getX(), fluidY, player.getZ());
+        FluidState fluid = player.level.getFluidState(fluidPos);
+        boolean submerged = fluid.is(FluidTags.WATER)
+                && fluidPos.getY() + fluid.getHeight(player.level, fluidPos) > fluidY;
+        if (!submerged || player.canBreatheUnderwater() || player.getAbilities().invulnerable
                 || MobEffectUtil.hasWaterBreathing(player)) {
             return false;
         }
+        BlockPos eye = new BlockPos(player.getX(), player.getEyeY(), player.getZ());
         return !player.level.getBlockState(eye).is(Blocks.BUBBLE_COLUMN);
     }
 

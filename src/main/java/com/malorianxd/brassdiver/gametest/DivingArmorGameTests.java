@@ -26,6 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -221,6 +223,83 @@ public final class DivingArmorGameTests {
                     "An empty tank altered the vanilla air supply", player)) {
                 return;
             }
+
+            // Exercise Forge's real pre/living/post player-tick path, not just
+            // direct service calls. Position is reset because this is a synchronous
+            // GameTest rather than a client-controlled movement sequence.
+            DivingArmorData.setAir(tank, DivingArmorData.TANK_CAPACITY_TICKS);
+            DivingArmorData.setTank(chest, 0, tank);
+            player.setHealth(20.0F);
+            player.setAirSupply(250);
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, player.getAirSupply() == 250
+                            && DivingArmorData.getTotalAir(chest) == 1199
+                            && player.getHealth() == 20.0F,
+                    "A real submerged player tick did not preserve air exactly once", player)) {
+                return;
+            }
+            tickRealPlayer(player, base, 1.0D); // Feet in water, eyes in air.
+            if (!check(helper, player.getAirSupply() == 254
+                            && DivingArmorData.getTotalAir(chest) == 1199,
+                    "Leaving water consumed a tank tick or suppressed vanilla refill", player)) {
+                return;
+            }
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, player.getAirSupply() == 254
+                            && DivingArmorData.getTotalAir(chest) == 1198,
+                    "Entering water used a stale eye-fluid flag", player)) {
+                return;
+            }
+
+            ItemStack respirationHelmet = new ItemStack(ModItems.DIVING_HELMET.get());
+            respirationHelmet.enchant(Enchantments.RESPIRATION, 3);
+            player.setItemSlot(EquipmentSlot.HEAD, respirationHelmet);
+            player.setAirSupply(250);
+            int beforeRespiration = DivingArmorData.getTotalAir(chest);
+            for (int tick = 0; tick < 16; tick++) {
+                tickRealPlayer(player, base, 0.0D);
+            }
+            if (!check(helper, player.getAirSupply() == 250
+                            && DivingArmorData.getTotalAir(chest) == beforeRespiration - 16
+                            && player.getHealth() == 20.0F,
+                    "Real respiration ticks leaked air or consumed the wrong charge", player)) {
+                return;
+            }
+
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            player.setAirSupply(-19);
+            player.setHealth(20.0F);
+            player.invulnerableTime = 0;
+            int beforeThreshold = DivingArmorData.getTotalAir(chest);
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, player.getAirSupply() == -19
+                            && DivingArmorData.getTotalAir(chest) == beforeThreshold - 1
+                            && player.getHealth() == 20.0F,
+                    "A charged tank failed at vanilla's -19 to -20 threshold", player)) {
+                return;
+            }
+            player.setAirSupply(-20);
+            player.setHealth(20.0F);
+            player.invulnerableTime = 0;
+            beforeThreshold = DivingArmorData.getTotalAir(chest);
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, player.getAirSupply() == -20
+                            && DivingArmorData.getTotalAir(chest) == beforeThreshold - 1
+                            && player.getHealth() == 20.0F,
+                    "Compensation at -20 caused a drowning-threshold crossing", player)) {
+                return;
+            }
+            DivingArmorData.consumeAir(chest, DivingArmorData.TANK_CAPACITY_TICKS);
+            player.setAirSupply(-19);
+            player.setHealth(20.0F);
+            player.invulnerableTime = 0;
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, player.getAirSupply() == 0
+                            && DivingArmorData.getTotalAir(chest) == 0
+                            && player.getHealth() == 18.0F,
+                    "An empty tank prevented vanilla drowning damage", player)) {
+                return;
+            }
         } finally {
             if (player != null) {
                 DivingArmorService.clearPlayer(player);
@@ -263,13 +342,13 @@ public final class DivingArmorGameTests {
         ServerPlayer player = null;
         Map<BlockPos, BlockState> originalBlocks = new HashMap<>();
         try {
-            BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
+            BlockPos base = helper.absolutePos(new BlockPos(17, 2, 17));
             player = spawnServerPlayer(helper, base);
             player.setPos(base.getX() + 0.5D, base.getY(), base.getZ() + 0.5D);
             player.setYRot(0.0F);
             player.setXRot(0.0F);
             for (int x = -1; x <= 1; x++) {
-                for (int z = -1; z <= 13; z++) {
+                for (int z = -13; z <= 13; z++) {
                     setWorldBlock(level, base.offset(x, 1, z), Blocks.WATER.defaultBlockState(), originalBlocks);
                 }
             }
@@ -291,11 +370,38 @@ public final class DivingArmorGameTests {
                     "The enabled helmet did not place a waterlogged directional light", player)) {
                 return;
             }
+            player.setYRot(180.0F);
+            Map<BlockPos, Integer> turnedBeam = DivingSpotlight.computeBeam(level,
+                    player.getEyePosition(), player.getViewVector(1.0F), player);
+            if (!check(helper, !turnedBeam.isEmpty(), "The turned spotlight beam was empty", player)) {
+                return;
+            }
+            BlockPos turned = turnedBeam.keySet().iterator().next();
+            BlockState turnedOriginal = level.getBlockState(turned);
+            player.tickCount = 2; // The next real tick is divisible by three.
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, turned.equals(DivingSpotlight.getTrackedPosition(player))
+                            && level.getBlockState(turned).is(Blocks.LIGHT)
+                            && level.getBlockState(expected).equals(original),
+                    "A real player tick did not move the beam and restore its old light", player)) {
+                return;
+            }
             DivingSpotlight.toggle(player);
             if (!check(helper, !DivingArmorData.isSpotlightEnabled(helmet)
                             && DivingSpotlight.getTrackedPosition(player) == null
-                            && level.getBlockState(expected).equals(original),
-                    "Disabling the spotlight did not restore the original water block", player)) {
+                            && level.getBlockState(expected).equals(original)
+                            && level.getBlockState(turned).equals(turnedOriginal),
+                    "Disabling the spotlight did not restore the original water blocks", player)) {
+                return;
+            }
+
+            DivingSpotlight.toggle(player);
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            player.tickCount = 2;
+            tickRealPlayer(player, base, 0.0D);
+            if (!check(helper, DivingSpotlight.getTrackedPosition(player) == null
+                            && level.getBlockState(turned).equals(turnedOriginal),
+                    "Removing the helmet did not clear its dynamic light", player)) {
                 return;
             }
         } finally {
@@ -388,6 +494,15 @@ public final class DivingArmorGameTests {
             return;
         }
         helper.succeed();
+    }
+
+    private static void tickRealPlayer(ServerPlayer player, BlockPos base, double yOffset) {
+        player.setPos(base.getX() + 0.5D, base.getY() + yOffset, base.getZ() + 0.5D);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setOnGround(true);
+        player.setOldPosAndRot();
+        player.tickCount++;
+        player.doTick();
     }
 
     /** Adds a real ServerPlayer without opening a socket; disconnected packets simply queue. */
