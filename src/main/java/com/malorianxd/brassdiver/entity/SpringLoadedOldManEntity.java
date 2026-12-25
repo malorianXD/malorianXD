@@ -5,6 +5,7 @@ import com.malorianxd.brassdiver.registry.ModSounds;
 import com.malorianxd.brassdiver.spawner.SpringLoadedOldManDirector;
 import com.malorianxd.brassdiver.spawner.SpringLoadedOldManSpawnRules;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -60,6 +62,7 @@ public class SpringLoadedOldManEntity extends Monster {
     private static final int TARGET_SCAN_TICKS = 20;
     private static final double TARGET_SCAN_RANGE = 100.0D;
     private static final double BASE_SPEED = 0.32D;
+    private static final double DIRECT_FOLDED_RANGE = 24.0D;
     private static final double DASH_SPEED = 0.75D;
     private static final double DASH_DISTANCE = 15.0D;
     private static final int LEAP_TICKS = 34;
@@ -345,8 +348,15 @@ public class SpringLoadedOldManEntity extends Monster {
             this.doHurtTarget(player);
             return;
         }
-        if (this.tickCount % 10 == 0 || this.getNavigation().isDone()) {
-            double speed = this.getFold() > 0.5F ? 0.6D : 1.0D;
+        double speed = this.getFold() > 0.5F ? 0.6D : 1.0D;
+        if (this.foldLatch && this.canWalkFoldedDirectlyTo(player)) {
+            // Wide mobs otherwise get centered on path nodes and routed around
+            // a two-block opening even when their actual box fits between its
+            // columns. Steer to the exact target only after validating the
+            // complete folded route and its supporting floors.
+            this.getNavigation().stop();
+            this.getMoveControl().setWanted(player.getX(), player.getY(), player.getZ(), speed);
+        } else if (this.tickCount % 10 == 0 || this.getNavigation().isDone()) {
             this.getNavigation().moveTo(player, speed);
         }
         if (this.getFold() > 0.5F && this.scrapeCooldown <= 0) {
@@ -532,6 +542,61 @@ public class SpringLoadedOldManEntity extends Monster {
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             BlockState state = this.level.getBlockState(pos);
             if (!state.isAir() && isFoldObstacleHeight(pos.getY() - baseY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean canWalkFoldedDirectlyTo(Player player) {
+        if (!this.onGround) {
+            return false;
+        }
+        double dx = player.getX() - this.getX();
+        double dy = player.getY() - this.getY();
+        double dz = player.getZ() - this.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (horizontal < 1.0E-8D || horizontal > DIRECT_FOLDED_RANGE
+                || Math.abs(dy) > TRAVERSAL_STEP_HEIGHT + 0.001D) {
+            return false;
+        }
+        double lowY = Math.min(this.getY(), player.getY());
+        double highY = Math.max(this.getY(), player.getY());
+        int steps = Math.max(1, Mth.ceil(horizontal / 0.35D));
+        for (int i = 0; i <= steps; i++) {
+            double progress = (double) i / (double) steps;
+            double x = this.getX() + dx * progress;
+            double z = this.getZ() + dz * progress;
+            boolean clear = this.hasFoldedFloorAt(x, lowY, z);
+            if (!clear && highY != lowY) {
+                clear = this.hasFoldedFloorAt(x, highY, z);
+            }
+            if (!clear) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean hasFoldedFloorAt(double x, double baseY, double z) {
+        AABB folded = new AABB(x - WIDTH * 0.5D, baseY, z - WIDTH * 0.5D,
+                x + WIDTH * 0.5D, baseY + FOLDED_HEIGHT, z + WIDTH * 0.5D);
+        if (!this.level.noCollision(folded)) {
+            return false;
+        }
+        int floorY = (int) Math.floor(baseY - 0.05D);
+        BlockPos min = new BlockPos((int) Math.floor(folded.minX), floorY,
+                (int) Math.floor(folded.minZ));
+        BlockPos max = new BlockPos((int) Math.floor(folded.maxX - 1.0E-4D), floorY,
+                (int) Math.floor(folded.maxZ - 1.0E-4D));
+        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+            BlockState state = this.level.getBlockState(pos);
+            if (!state.getFluidState().isEmpty()) {
+                continue;
+            }
+            VoxelShape shape = state.getCollisionShape(this.level, pos);
+            if (!shape.isEmpty()
+                    && Math.abs(pos.getY() + shape.max(Direction.Axis.Y) - baseY) <= 0.06D) {
                 return true;
             }
         }
