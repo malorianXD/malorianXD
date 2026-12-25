@@ -55,6 +55,7 @@ public final class DivingInventoryButton {
         // rather than at the opposite top corner of the window.
         int x = Math.max(4, guiLeft - BUTTON_WIDTH - 8);
         int y = Math.max(4, guiTop + 72);
-        button.setPosition(x, y);
+        button.x = x;
+        button.y = y;
     }
 }

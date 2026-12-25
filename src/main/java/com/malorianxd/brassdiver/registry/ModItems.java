@@ -4,6 +4,7 @@ import com.malorianxd.brassdiver.BrassDiverMod;
 import com.malorianxd.brassdiver.item.AirTankItem;
 import com.malorianxd.brassdiver.item.DivingArmorItem;
 import com.malorianxd.brassdiver.item.HarpoonGunItem;
+import com.malorianxd.brassdiver.item.SonarItem;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.common.ForgeSpawnEggItem;
