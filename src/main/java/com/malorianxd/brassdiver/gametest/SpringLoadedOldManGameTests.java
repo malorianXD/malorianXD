@@ -193,6 +193,129 @@ public final class SpringLoadedOldManGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, batch = "oldManLeapTraversalBatch", timeoutTicks = 80)
+    public static void leapClearsRaisedLandingWithoutCatchingOnBlocks(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        for (int x = 13; x <= 21; x++) {
+            for (int z = 10; z <= 24; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                for (int y = 2; y <= 10; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        // The platform top is Y=5, three blocks above the old man's feet.
+        // Its near edge is close enough to clip an early horizontal leap step.
+        for (int x = 16; x <= 18; x++) {
+            for (int z = 15; z <= 22; z++) {
+                for (int y = 2; y <= 4; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                }
+            }
+        }
+        BlockPos start = new BlockPos(17, 2, 13);
+        BlockPos playerPos = new BlockPos(17, 5, 19);
+        SpringLoadedOldManEntity oldMan = helper.spawnWithNoFreeWill(
+                ModEntities.SPRING_LOADED_OLD_MAN.get(), start);
+        ServerPlayer player = spawnServerPlayer(helper, playerPos);
+        try {
+            Method beginLeap = SpringLoadedOldManEntity.class.getDeclaredMethod("beginLeap", Player.class);
+            Method tickLeap = SpringLoadedOldManEntity.class.getDeclaredMethod(
+                    "tickLeap", ServerLevel.class, Player.class);
+            beginLeap.setAccessible(true);
+            tickLeap.setAccessible(true);
+            beginLeap.invoke(oldMan, player);
+            for (int tick = 0; tick <= 34 && oldMan.getState() == SpringLoadedOldManEntity.State.LEAP; tick++) {
+                setStateTick(oldMan, tick);
+                tickLeap.invoke(oldMan, helper.getLevel(), player);
+                check(helper, helper.getLevel().noCollision(oldMan.getBoundingBox()),
+                        "Leap left the collision box inside blocks at tick " + tick
+                                + ", position=" + oldMan.position(), oldMan);
+            }
+            check(helper, oldMan.getState() == SpringLoadedOldManEntity.State.HUNT
+                            && !oldMan.isNoGravity()
+                            && oldMan.getZ() > helper.absolutePos(new BlockPos(17, 2, 15)).getZ()
+                            && Math.abs(oldMan.getY() - player.getY()) < 0.75D,
+                    "Leap did not recover onto the raised landing: state=" + oldMan.getState()
+                            + ", position=" + oldMan.position() + ", target=" + player.position(), oldMan);
+        } finally {
+            oldMan.setNoGravity(false);
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = "oldManTunnelTraversalBatch", timeoutTicks = 200)
+    public static void raisedTwoByThreeTunnelIsEnteredWithoutGettingStuck(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        for (int x = 13; x <= 21; x++) {
+            for (int z = 10; z <= 25; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                for (int y = 2; y <= 11; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        // Interior cells are X=16..17 and Y=3..5: exactly two blocks wide and
+        // three high. Its floor is one block above the outside floor at Y=2.
+        for (int z = 15; z <= 22; z++) {
+            for (int x = 16; x <= 17; x++) {
+                helper.setBlock(new BlockPos(x, 2, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, 6, z), Blocks.STONE);
+            }
+            for (int y = 2; y <= 6; y++) {
+                helper.setBlock(new BlockPos(15, y, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(18, y, z), Blocks.STONE);
+            }
+        }
+        BlockPos start = new BlockPos(17, 2, 13);
+        BlockPos playerPos = new BlockPos(17, 3, 20);
+        BlockPos absoluteStart = helper.absolutePos(start);
+        BlockPos absolutePlayer = helper.absolutePos(playerPos);
+        // X=17 is the boundary between the two interior columns. A 1.2-wide
+        // box fits there, so this test isolates the raised entrance rather
+        // than accidentally requiring a third column for alignment.
+        double centerX = absoluteStart.getX();
+        SpringLoadedOldManEntity oldMan = helper.spawn(ModEntities.SPRING_LOADED_OLD_MAN.get(), start);
+        ServerPlayer player = spawnServerPlayer(helper, playerPos);
+        AtomicInteger collidingTicks = new AtomicInteger();
+        try {
+            oldMan.setPos(centerX, absoluteStart.getY(), absoluteStart.getZ() + 0.5D);
+            player.setPos(centerX, absolutePlayer.getY(), absolutePlayer.getZ() + 0.5D);
+            oldMan.beginHunt(player);
+            setField(oldMan, "dashCooldown", 10_000);
+            setField(oldMan, "leapCooldown", 10_000);
+            setField(oldMan, "clawCooldown", 10_000);
+            helper.onEachTick(() -> {
+                if (!helper.getLevel().noCollision(oldMan.getBoundingBox())) {
+                    collidingTicks.incrementAndGet();
+                }
+            });
+            double entranceZ = helper.absolutePos(new BlockPos(17, 2, 15)).getZ();
+            helper.runAtTickTime(160, () -> {
+                try {
+                    boolean inside = oldMan.getZ() > entranceZ + 1.0D
+                            && oldMan.getY() >= absolutePlayer.getY() - 0.05D;
+                    check(helper, inside && oldMan.getState() == SpringLoadedOldManEntity.State.HUNT
+                                    && oldMan.getFold() > 0.5F && collidingTicks.get() == 0,
+                            "Raised 2x3 tunnel was not traversed cleanly: state=" + oldMan.getState()
+                                    + ", position=" + oldMan.position() + ", fold=" + oldMan.getFold()
+                                    + ", collidingTicks=" + collidingTicks.get()
+                                    + ", navigationDone=" + oldMan.getNavigation().isDone(), oldMan);
+                    helper.succeed();
+                } finally {
+                    oldMan.discard();
+                    helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                }
+            });
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            oldMan.discard();
+            helper.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            throw exception;
+        }
+    }
+
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 60)
     public static void directorChanceCapsAndNbtRoundTrip(GameTestHelper helper) {
         int chance = SpringLoadedOldManDirector.BASE_CHANCE_PERCENT;

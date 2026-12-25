@@ -45,6 +45,7 @@ public class SpringLoadedOldManEntity extends Monster {
     public static final float STANDING_HEIGHT = 6.5F;
     public static final float FOLDED_HEIGHT = 2.5F;
     public static final float WINDUP_HEIGHT = 5.0F;
+    public static final float TRAVERSAL_STEP_HEIGHT = 1.0F;
     public static final float MAX_HEALTH = 100.0F;
     public static final float ARMOR = 4.0F;
     public static final float KNOCKBACK_RESISTANCE = 0.5F;
@@ -62,6 +63,10 @@ public class SpringLoadedOldManEntity extends Monster {
     private static final double DASH_SPEED = 0.75D;
     private static final double DASH_DISTANCE = 15.0D;
     private static final int LEAP_TICKS = 34;
+    private static final double LEAP_DISTANCE = 7.0D;
+    private static final double LEAP_ARC_HEIGHT = 4.5D;
+    private static final double MAX_LEAP_STEP = 0.75D;
+    private static final int LEAP_BLOCKED_STUN_TICKS = 8;
     private static final float DEG_TO_RAD = (float) Math.PI / 180.0F;
 
     private static final EntityDataAccessor<Integer> DATA_STATE =
@@ -90,7 +95,11 @@ public class SpringLoadedOldManEntity extends Monster {
     private int scrapeCooldown;
     private double dashRemaining;
     private Vec3 dashDirection = Vec3.ZERO;
+    private Vec3 leapStart = Vec3.ZERO;
     private Vec3 leapDirection = Vec3.ZERO;
+    private double leapForward;
+    private double leapEndY;
+    private int leapBlockedTicks;
     private boolean dashHit;
     private boolean leapStruck;
     private double stepDistance;
@@ -104,6 +113,9 @@ public class SpringLoadedOldManEntity extends Monster {
     public SpringLoadedOldManEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
         this.xpReward = 120;
+        // Forge uses this value in Entity.move, MoveControl and WalkNodeEvaluator.
+        // A one-block vault still requires the raised collision box to fit.
+        this.maxUpStep = TRAVERSAL_STEP_HEIGHT;
         this.lastX = this.getX();
         this.lastZ = this.getZ();
     }
@@ -317,7 +329,7 @@ public class SpringLoadedOldManEntity extends Monster {
         double vertical = player.getY() - this.getY();
         double horizontal = Math.sqrt(Math.max(0.0D, this.distanceToSqr(player) - vertical * vertical));
 
-        if (vertical >= 3.0D && vertical <= 7.0D && horizontal <= 7.0D
+        if (vertical >= 3.0D && vertical <= 7.0D && horizontal <= LEAP_DISTANCE
                 && this.leapCooldown <= 0 && this.hasLineOfSight(player)) {
             this.beginLeap(player);
             return;
@@ -388,13 +400,23 @@ public class SpringLoadedOldManEntity extends Monster {
         this.getNavigation().stop();
         int tick = this.getStateTick();
         float progress = Mth.clamp((float) tick / LEAP_TICKS, 0.0F, 1.0F);
-        double forward = 7.0D * progress;
-        double height = Math.sin(progress * Math.PI) * 4.5D;
-        Vec3 desired = this.leapDirection.scale(forward).add(0.0D, height, 0.0D);
-        Vec3 currentOffset = this.position().subtract(this.leapStart);
-        Vec3 step = desired.subtract(currentOffset);
+        double forward = this.leapForward * progress;
+        double landingRise = this.leapEndY - this.leapStart.y;
+        double height = landingRise * progress + Math.sin(progress * Math.PI) * LEAP_ARC_HEIGHT;
+        Vec3 desired = this.leapStart.add(this.leapDirection.scale(forward)).add(0.0D, height, 0.0D);
+        // A blocked horizontal axis must not create an ever-growing catch-up
+        // teleport on the next tick. Vertical motion continues so a low ledge
+        // can be cleared instead of instantly turning every vault into a stun.
+        Vec3 step = limitLength(desired.subtract(this.position()), MAX_LEAP_STEP);
+        this.verticalCollision = false;
+        this.move(MoverType.SELF, new Vec3(0.0D, step.y, 0.0D));
+        boolean hitCeiling = this.verticalCollision && step.y > 0.0D;
+        double oldX = this.getX();
+        double oldZ = this.getZ();
         this.horizontalCollision = false;
-        this.move(MoverType.SELF, step);
+        this.move(MoverType.SELF, new Vec3(step.x, 0.0D, step.z));
+        double actual = Math.sqrt((this.getX() - oldX) * (this.getX() - oldX)
+                + (this.getZ() - oldZ) * (this.getZ() - oldZ));
         this.setDeltaMovement(Vec3.ZERO);
         if (!this.leapStruck && progress >= 0.42F && progress <= 0.62F && player != null
                 && this.distanceTo(player) <= 3.0D) {
@@ -402,15 +424,22 @@ public class SpringLoadedOldManEntity extends Monster {
             this.swing(InteractionHand.MAIN_HAND);
             this.doHurtTarget(player);
         }
+        if (hitCeiling) {
+            this.beginStun();
+            return;
+        }
         if (this.horizontalCollision) {
+            this.leapBlockedTicks++;
+        } else if (actual > 1.0E-4D || step.horizontalDistanceSqr() < 1.0E-8D) {
+            this.leapBlockedTicks = 0;
+        }
+        if (this.leapBlockedTicks >= LEAP_BLOCKED_STUN_TICKS) {
             this.beginStun();
         } else if (tick >= LEAP_TICKS) {
             this.setNoGravity(false);
             this.beginHunt(player);
         }
     }
-
-    private Vec3 leapStart = Vec3.ZERO;
 
     private void tickStunned(@Nullable Player player) {
         this.getNavigation().stop();
@@ -456,7 +485,7 @@ public class SpringLoadedOldManEntity extends Monster {
             boolean obstacle = player != null && this.hasFoldableOverhead(player);
             if (obstacle) {
                 this.foldLatch = true;
-            } else if (this.foldLatch && this.canStandHere()) {
+            } else if (this.foldLatch && this.canStandHere(player)) {
                 this.foldLatch = false;
             }
         }
@@ -482,35 +511,57 @@ public class SpringLoadedOldManEntity extends Monster {
             return false;
         }
         direction = direction.normalize();
-        AABB standing = this.getBoundingBox().expandTowards(direction.scale(1.4D));
-        AABB folded = new AABB(
-                this.getX() - WIDTH * 0.5D + direction.x * 1.4D, this.getY(),
-                this.getZ() - WIDTH * 0.5D + direction.z * 1.4D,
-                this.getX() + WIDTH * 0.5D + direction.x * 1.4D, this.getY() + FOLDED_HEIGHT,
-                this.getZ() + WIDTH * 0.5D + direction.z * 1.4D
-        );
+        // A raised entrance collides with a folded box at the old feet Y even
+        // when the same box fits after a one-block vault. Test both levels.
+        return this.hasFoldableOverhead(direction, 0.0D)
+                || this.hasFoldableOverhead(direction, TRAVERSAL_STEP_HEIGHT);
+    }
+
+    private boolean hasFoldableOverhead(Vec3 direction, double baseOffset) {
+        double baseY = this.getY() + baseOffset;
+        Vec3 forward = direction.scale(1.4D);
+        AABB standing = this.makeVerticalBox(baseY, STANDING_HEIGHT).expandTowards(forward);
+        AABB folded = this.makeVerticalBox(baseY, FOLDED_HEIGHT).expandTowards(forward);
         if (this.level.noCollision(standing) || !this.level.noCollision(folded)) {
             return false;
         }
-        BlockPos min = new BlockPos(Math.floor(standing.minX), Math.floor(this.getY() + 2.5D), Math.floor(standing.minZ));
-        BlockPos max = new BlockPos(Math.floor(standing.maxX), Math.floor(this.getY() + 6.5D), Math.floor(standing.maxZ));
+        BlockPos min = new BlockPos(Math.floor(standing.minX), Math.floor(baseY + FOLDED_HEIGHT),
+                Math.floor(standing.minZ));
+        BlockPos max = new BlockPos(Math.floor(standing.maxX), Math.floor(baseY + STANDING_HEIGHT),
+                Math.floor(standing.maxZ));
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             BlockState state = this.level.getBlockState(pos);
-            if (!state.isAir() && isFoldObstacleHeight(pos.getY() - this.getY())) {
+            if (!state.isAir() && isFoldObstacleHeight(pos.getY() - baseY)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean canStandHere() {
-        AABB tall = new AABB(this.getX() - WIDTH * 0.5D, this.getY(), this.getZ() - WIDTH * 0.5D,
-                this.getX() + WIDTH * 0.5D, this.getY() + STANDING_HEIGHT, this.getZ() + WIDTH * 0.5D);
-        return this.level.noCollision(tall);
+    private boolean canStandHere(@Nullable Player player) {
+        AABB tall = this.makeVerticalBox(this.getY(), STANDING_HEIGHT);
+        if (player != null) {
+            // Do not stand up on the threshold while the route ahead is low.
+            tall = tall.expandTowards(this.horizontalDirection(player).scale(1.4D));
+        }
+        return this.onGround && this.level.noCollision(tall);
+    }
+
+    private AABB makeVerticalBox(double baseY, double height) {
+        return new AABB(this.getX() - WIDTH * 0.5D, baseY, this.getZ() - WIDTH * 0.5D,
+                this.getX() + WIDTH * 0.5D, baseY + height, this.getZ() + WIDTH * 0.5D);
     }
 
     public static boolean isFoldObstacleHeight(double height) {
         return height >= 2.5D && height <= 6.5D;
+    }
+
+    private static Vec3 limitLength(Vec3 vector, double maxLength) {
+        double lengthSqr = vector.lengthSqr();
+        if (lengthSqr <= maxLength * maxLength || lengthSqr < 1.0E-12D) {
+            return vector;
+        }
+        return vector.scale(maxLength / Math.sqrt(lengthSqr));
     }
 
     private static float moveTowards(float current, float target, float amount) {
@@ -759,8 +810,13 @@ public class SpringLoadedOldManEntity extends Monster {
             this.beginObservation(null);
             return;
         }
+        Vec3 offset = player.position().subtract(this.position());
+        double horizontal = Math.sqrt(offset.x * offset.x + offset.z * offset.z);
         this.leapStart = this.position();
         this.leapDirection = horizontalDirection(player);
+        this.leapForward = Math.min(LEAP_DISTANCE, horizontal);
+        this.leapEndY = player.getY();
+        this.leapBlockedTicks = 0;
         this.leapStruck = false;
         this.leapCooldown = 100;
         this.setState(State.LEAP);
@@ -1044,6 +1100,9 @@ public class SpringLoadedOldManEntity extends Monster {
         tag.putDouble("LeapZ", this.leapStart.z);
         tag.putDouble("LeapDirX", this.leapDirection.x);
         tag.putDouble("LeapDirZ", this.leapDirection.z);
+        tag.putDouble("LeapForward", this.leapForward);
+        tag.putDouble("LeapEndY", this.leapEndY);
+        tag.putInt("LeapBlockedTicks", this.leapBlockedTicks);
         tag.putBoolean("FoldLatch", this.foldLatch);
         if (this.targetUUID != null) {
             tag.putUUID("OldManTargetUUID", this.targetUUID);
@@ -1070,6 +1129,9 @@ public class SpringLoadedOldManEntity extends Monster {
         this.dashDirection = new Vec3(tag.getDouble("DashX"), 0.0D, tag.getDouble("DashZ"));
         this.leapStart = new Vec3(tag.getDouble("LeapX"), tag.getDouble("LeapY"), tag.getDouble("LeapZ"));
         this.leapDirection = new Vec3(tag.getDouble("LeapDirX"), 0.0D, tag.getDouble("LeapDirZ"));
+        this.leapForward = tag.contains("LeapForward") ? tag.getDouble("LeapForward") : LEAP_DISTANCE;
+        this.leapEndY = tag.contains("LeapEndY") ? tag.getDouble("LeapEndY") : this.leapStart.y;
+        this.leapBlockedTicks = tag.getInt("LeapBlockedTicks");
         this.foldLatch = tag.getBoolean("FoldLatch");
         this.targetUUID = tag.hasUUID("OldManTargetUUID") ? tag.getUUID("OldManTargetUUID") : null;
         this.refreshDimensions();
