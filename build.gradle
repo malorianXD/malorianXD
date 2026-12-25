@@ -29,6 +29,7 @@ minecraft {
             property 'forge.logging.console.level', 'info'
             property 'forge.enabledGameTestNamespaces', System.getProperty('forge.enabledGameTestNamespaces', mod_id)
             property 'brassdiver.armorTests', System.getProperty('brassdiver.armorTests', 'false')
+            property 'brassdiver.visualTest', System.getProperty('brassdiver.visualTest', 'false')
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
@@ -37,7 +38,9 @@ minecraft {
                 }
             }
         }
-        client { }
+        client {
+            workingDirectory project.file(System.getProperty('brassdiver.clientRunDir', 'run'))
+        }
         server {
             args '--nogui'
         }

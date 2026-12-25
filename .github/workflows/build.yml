@@ -155,6 +155,37 @@ jobs:
             exit "$status"
           fi
 
+      - name: Capture diving armor visual checks
+        run: |
+          mkdir -p run/visual-client
+          touch run/visual-client/options.txt
+          set +e
+          ALSOFT_DRIVERS=null timeout 180 xvfb-run -a ./gradlew --no-daemon \
+            -Dbrassdiver.visualTest=true \
+            -Dbrassdiver.clientRunDir=run/visual-client \
+            runClient > visual-client.log 2>&1
+          status=$?
+          set -e
+          tail -120 visual-client.log
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          grep -q 'BRASSDIVER_VISUAL_SUCCESS' visual-client.log
+          for image in armor tank-menu tank-tooltip; do
+            test -s "run/visual-client/visual-test/$image.png"
+          done
+
+      - name: Upload diving armor visual checks
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: brassdiver-visual-checks
+          path: |
+            run/visual-client/visual-test/
+            visual-client.log
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Attach Gradle diagnostics
         if: failure()
         env:
@@ -169,6 +200,7 @@ jobs:
           sha = os.environ['GITHUB_SHA']
           log_titles = {
               'client-smoke.log': 'Client smoke test failed',
+              'visual-client.log': 'Diving armor visual smoke failed',
               'gametest-armor.log': 'Diving armor GameTests failed',
               'gametest-legacy.log': 'Legacy gameplay GameTests failed',
               'gametest.log': 'Gameplay GameTests failed',
@@ -211,5 +243,6 @@ jobs:
             gametest-legacy.log
             gametest-armor.log
             client-smoke.log
+            visual-client.log
           if-no-files-found: ignore
           retention-days: 7
