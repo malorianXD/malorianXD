@@ -359,7 +359,8 @@ public class SpringLoadedOldManEntity extends Monster {
             // columns. Use the closest validated destination beside the player
             // rather than requiring the player to stand at a perfect alignment.
             this.getNavigation().stop();
-            this.getMoveControl().setWanted(foldedDestination.x, foldedDestination.y, foldedDestination.z, speed);
+            this.getMoveControl().setWantedPosition(
+                    foldedDestination.x, foldedDestination.y, foldedDestination.z, speed);
         } else if (this.tickCount % 10 == 0 || this.getNavigation().isDone()) {
             this.getNavigation().moveTo(player, speed);
         }
