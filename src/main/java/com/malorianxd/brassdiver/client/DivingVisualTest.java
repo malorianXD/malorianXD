@@ -132,19 +132,26 @@ public final class DivingVisualTest {
         inventory.setItem(9, new ItemStack(ModItems.AIR_TANK.get()));
         inventory.setItem(10, new ItemStack(Items.COPPER_INGOT));
         DivingTankMenu menu = new DivingTankMenu(1, inventory, chest);
-        return new VisualTankScreen(menu, inventory,
-                Component.translatable("container.brassdiver.diving_tanks"));
+        return new TankHostScreen(menu, inventory);
     }
 
-    /** The render is the production screen; only its player-dependent tick is disabled. */
-    private static final class VisualTankScreen extends DivingTankScreen {
-        private VisualTankScreen(DivingTankMenu menu, Inventory inventory, Component title) {
-            super(menu, inventory, title);
+    /** Delegates rendering to the production screen without ticking it without a player. */
+    private static final class TankHostScreen extends Screen {
+        private final DivingTankScreen delegate;
+        private boolean initialized;
+
+        private TankHostScreen(DivingTankMenu menu, Inventory inventory) {
+            super(Component.translatable("container.brassdiver.diving_tanks"));
+            this.delegate = new DivingTankScreen(menu, inventory, this.title);
         }
 
         @Override
-        public void tick() {
-            // There is intentionally no LocalPlayer on the title-screen harness.
+        public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+            if (!this.initialized) {
+                this.delegate.init(Minecraft.getInstance(), this.width, this.height);
+                this.initialized = true;
+            }
+            this.delegate.render(poseStack, mouseX, mouseY, partialTick);
         }
     }
 
