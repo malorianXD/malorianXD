@@ -116,7 +116,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain01Batch", timeoutTicks = 160)
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
     public static void chainProjectileAttachesWithPhysicalDamage(GameTestHelper helper) {
         verifyChainRenderMath(helper);
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
@@ -188,7 +188,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain02Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "chainMissBatch", timeoutTicks = 60)
     public static void chainMissIsStraightBoundedAndCleanedUp(GameTestHelper helper) {
         clearHarpoonTestEntities(helper);
         // A clear 30-block lane makes this a genuine miss rather than an early
@@ -267,7 +267,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain03Batch", timeoutTicks = 160)
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
     public static void combatGoalFiresHarpoonAtThirtyBlocks(GameTestHelper helper) {
         for (int x = 2; x <= 32; x++) {
             for (int z = 16; z <= 18; z++) {
@@ -318,7 +318,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain04Batch", timeoutTicks = 160)
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
     public static void chainCanExecuteWeakenedTarget(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 7));
@@ -339,7 +339,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain05Batch", timeoutTicks = 160)
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
     public static void chainDamageIsReducedByArmor(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 7));
@@ -366,7 +366,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain06Batch", timeoutTicks = 120)
+    @GameTest(template = TEMPLATE, timeoutTicks = 120)
     public static void chainPullsTargetAndReleases(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 9));
@@ -395,7 +395,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain07Batch", timeoutTicks = 100)
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void chainTimesOut(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 5));
@@ -417,7 +417,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain08Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
     public static void chainFirstPullLiftsTarget(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 9));
@@ -438,7 +438,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain09Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
     public static void chainBreaksBeyondThirtySixBlocks(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 9));
@@ -458,7 +458,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain10Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
     public static void chainBreaksOnPlayerMelee(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 9));
@@ -474,7 +474,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain11Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
     public static void chainWaitsTenTicksForLostLineOfSight(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawnWithNoFreeWill(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 9));
@@ -505,7 +505,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzChain12Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
     public static void chainReleaseStartsCrush(GameTestHelper helper) {
         BrassDiverEntity diver = helper.spawn(ModEntities.BRASS_DIVER.get(), DIVER_POS);
         IronGolem target = target(helper, new BlockPos(17, 2, 14));
@@ -2244,7 +2244,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzPlayerHarpoon01Batch", timeoutTicks = 60)
+    @GameTest(template = TEMPLATE, batch = "zzHarpoonGunBatch", timeoutTicks = 60)
     public static void harpoonGunRegistryShotAndCooldown(GameTestHelper helper) {
         clearHarpoonTestEntities(helper);
         Item item = ModItems.HARPOON_GUN.get();
@@ -2288,7 +2288,7 @@ public final class BrassDiverGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzPlayerHarpoon02Batch", timeoutTicks = 80)
+    @GameTest(template = TEMPLATE, batch = "zzHarpoonGunBatch", timeoutTicks = 80)
     public static void harpoonGunDamagesAndPullsEntity(GameTestHelper helper) {
         clearHarpoonTestEntities(helper);
         Player player = helper.makeMockPlayer();
@@ -2338,7 +2338,7 @@ public final class BrassDiverGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, batch = "zzPlayerHarpoon03Batch", timeoutTicks = 80)
+    @GameTest(template = TEMPLATE, batch = "zzHarpoonGunBatch", timeoutTicks = 80)
     public static void harpoonGunGrapplesSolidBlock(GameTestHelper helper) {
         clearHarpoonTestEntities(helper);
         Player player = helper.makeMockPlayer();
