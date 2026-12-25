@@ -2760,20 +2760,9 @@ public final class BrassDiverGameTests {
         return result;
     }
 
-    /** Later batches share a level with finished tests, so remove only old local test mobs. */
+    /** Clean only this test's structure; a level-wide radius can hit a neighboring test. */
     private static void clearHarpoonTestEntities(GameTestHelper helper) {
-        Vec3 center = Vec3.atCenterOf(helper.absolutePos(DIVER_POS));
-        List<Entity> leftovers = new ArrayList<>();
-        for (Entity entity : helper.getLevel().getAllEntities()) {
-            if ((entity instanceof BrassDiverEntity || entity instanceof IronGolem
-                    || entity instanceof HarpoonEntity || entity instanceof PlayerHarpoonEntity)
-                    && entity.distanceToSqr(center) < 32.0D * 32.0D) {
-                leftovers.add(entity);
-            }
-        }
-        for (Entity entity : leftovers) {
-            entity.discard();
-        }
+        helper.killAllEntities();
     }
 
     private static List<BrassDiverEntity> livingDivers(ServerLevel level) {
