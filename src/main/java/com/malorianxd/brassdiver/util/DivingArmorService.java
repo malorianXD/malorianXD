@@ -53,7 +53,7 @@ public final class DivingArmorService {
 
     public static void applySinking(ServerPlayer player) {
         int pieces = DivingArmorData.countEquippedPieces(player);
-        if (pieces == 0 || !player.isInWater() || player.onGround()) {
+        if (pieces == 0 || !player.isInWater() || player.onGround) {
             return;
         }
         Vec3 motion = player.getDeltaMovement();
