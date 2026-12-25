@@ -132,8 +132,20 @@ public final class DivingVisualTest {
         inventory.setItem(9, new ItemStack(ModItems.AIR_TANK.get()));
         inventory.setItem(10, new ItemStack(Items.COPPER_INGOT));
         DivingTankMenu menu = new DivingTankMenu(1, inventory, chest);
-        return new DivingTankScreen(menu, inventory,
+        return new VisualTankScreen(menu, inventory,
                 Component.translatable("container.brassdiver.diving_tanks"));
+    }
+
+    /** The render is the production screen; only its player-dependent tick is disabled. */
+    private static final class VisualTankScreen extends DivingTankScreen {
+        private VisualTankScreen(DivingTankMenu menu, Inventory inventory, Component title) {
+            super(menu, inventory, title);
+        }
+
+        @Override
+        public void tick() {
+            // There is intentionally no LocalPlayer on the title-screen harness.
+        }
     }
 
     private static void capture(Minecraft minecraft, String name) throws IOException {
